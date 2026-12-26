@@ -180,7 +180,6 @@ function PlayerGame({ session, team, onFinish }) {
         setTimeout(() => setShowMilestone(false), 4000);
       }
 
-      // ⭐ BELANGRIJK: ga pas naar volgende vraag als host doordrukt (idx verandert)
       if (idx >= 0 && idx !== questionIndex) {
         setQuestionIndex(idx); setSelected(null); setEstimateValue(''); setAnswered(false);
         setUsedJoker(false); setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false); setLastUsedJoker(false);
@@ -354,10 +353,20 @@ function PlayerGame({ session, team, onFinish }) {
           </div>
         )}
         {question.spotify_track_id && (
-          <iframe
-            src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-            width="100%" height="120" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy" style={{ borderRadius: 12, marginBottom: 12 }} />
+          <div style={{
+            padding: 12, marginBottom: 12,
+            background: 'rgba(168, 85, 247, 0.15)',
+            border: '1px solid rgba(168, 85, 247, 0.4)',
+            borderRadius: 10, textAlign: 'center'
+          }}>
+            <p style={{ fontSize: '1.2rem', marginBottom: 4 }}>🎵</p>
+            <p style={{ fontSize: '0.85rem', color: '#cbd5e1', fontWeight: 700 }}>
+              Luister naar de host
+            </p>
+            <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 4 }}>
+              Het nummer wordt afgespeeld via de speakers
+            </p>
+          </div>
         )}
         <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{question.question_text}</div>
 
