@@ -94,9 +94,7 @@ function EditQuizScreen({ quiz, onBack }) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.style.transition = 'box-shadow 0.3s ease';
       el.style.boxShadow = '0 0 0 3px #fbbf24, 0 10px 30px rgba(251, 191, 36, 0.5)';
-      setTimeout(() => {
-        el.style.boxShadow = '';
-      }, 2000);
+      setTimeout(() => { el.style.boxShadow = ''; }, 2000);
     }
   };
 
@@ -105,7 +103,6 @@ function EditQuizScreen({ quiz, onBack }) {
       <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
       <div className="title" style={{ fontSize: '1.8rem' }}>{quiz.title}</div>
 
-      {/* SNELNAVIGATIE */}
       {questions.length > 0 && (
         <div className="card" style={{
           background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.2))',
@@ -123,10 +120,7 @@ function EditQuizScreen({ quiz, onBack }) {
               value={jumpTo}
               onChange={e => setJumpTo(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') jumpToQuestion(); }}
-              style={{
-                flex: 1, marginBottom: 0, fontSize: '1.1rem', fontWeight: 700,
-                textAlign: 'center',
-              }}
+              style={{ flex: 1, marginBottom: 0, fontSize: '1.1rem', fontWeight: 700, textAlign: 'center' }}
             />
             <button className="btn btn-primary" onClick={jumpToQuestion}
               style={{ width: 'auto', padding: '12px 20px', marginBottom: 0, fontSize: '0.95rem' }}>
@@ -486,7 +480,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [timerRunning, setTimerRunning] = useState(false);
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
-  const [revealSpotify, setRevealSpotify] = useState(false);
+  const [showSpotifyPlayer, setShowSpotifyPlayer] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -506,7 +500,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setAnswers([]);
-    setRevealSpotify(false);
+    setShowSpotifyPlayer(false);
   }, [question?.id]);
 
   useEffect(() => {
@@ -547,6 +541,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     setTimerRunning(false);
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
+    setShowSpotifyPlayer(false);
     const { data: sess } = await supabase.from('sessions').select('quiz_id').eq('id', sessionId).single();
     const { data: qs } = await supabase.from('questions').select('*').eq('quiz_id', sess.quiz_id).order('position');
     const next = currentIndex + 1;
@@ -653,23 +648,47 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               </div>
             )}
             {question.spotify_track_id && (
-              <div style={{ marginBottom: 8 }}>
-                <iframe
-                  src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                  width="100%" height="110" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy" style={{ borderRadius: 12 }} />
-                {!revealSpotify && (
-                  <div style={{ textAlign: 'center', marginTop: 6 }}>
-                    <button className="btn btn-ghost" onClick={() => setRevealSpotify(true)}
-                      style={{ width: 'auto', padding: '6px 14px', fontSize: '0.75rem', marginBottom: 0 }}>
-                      👁️ Toon nummer/titel (verberg voor spelers)
+              <div style={{
+                borderRadius: 12, marginBottom: 10,
+                background: 'linear-gradient(135deg, rgba(30, 215, 96, 0.15), rgba(30, 185, 84, 0.08))',
+                border: '1px solid rgba(30, 215, 96, 0.4)',
+                padding: 16, textAlign: 'center',
+              }}>
+                {!showSpotifyPlayer ? (
+                  <>
+                    <p style={{ fontSize: '1.6rem', marginBottom: 6 }}>🎵</p>
+                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>
+                      Muziekvraag — druk op "Speel af" om het nummer te horen
+                    </p>
+                    <button className="btn btn-success" onClick={() => setShowSpotifyPlayer(true)}
+                      style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}>
+                      ▶️ Speel af
                     </button>
-                  </div>
-                )}
-                {revealSpotify && (
-                  <div style={{ textAlign: 'center', marginTop: 6, color: '#fbbf24', fontWeight: 700, fontSize: '0.85rem' }}>
-                    👁️ Nummer/titel zichtbaar (voor jou, niet voor spelers)
-                  </div>
+                  </>
+                ) : (
+                  <>
+                    <p style={{ fontSize: '1.4rem', marginBottom: 4 }}>🎵</p>
+                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
+                      Muziek wordt afgespeeld...
+                    </p>
+                    <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 6 }}>
+                      De titel is verborgen — spelers raden het nummer
+                    </p>
+                    <div style={{
+                      position: 'absolute',
+                      opacity: 0.01,
+                      pointerEvents: 'none',
+                      width: '1px',
+                      height: '1px',
+                      overflow: 'hidden',
+                    }}>
+                      <iframe
+                        src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0&autoplay=1`}
+                        width="300" height="100" frameBorder="0"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                        loading="lazy" />
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -747,10 +766,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                 const isFastest = fastestAnswer && a && fastestAnswer.team_id === t.id && allTeamsAnswered;
                 return (
                   <div key={t.id} style={{
-                    background: bg,
-                    borderRadius: 8,
-                    padding: '8px 10px',
-                    marginBottom: 6,
+                    background: bg, borderRadius: 8, padding: '8px 10px', marginBottom: 6,
                     border: isFastest ? '1px solid #fbbf24' : '1px solid transparent',
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
