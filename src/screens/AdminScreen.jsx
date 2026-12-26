@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause } from '../sounds';
 
@@ -62,28 +62,87 @@ function EditQuizScreen({ quiz, onBack }) {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
+  const [jumpTo, setJumpTo] = useState('');
+  const questionRefs = useRef({});
+
   const load = async () => {
     setLoading(true);
     const { data } = await supabase.from('questions').select('*').eq('quiz_id', quiz.id).order('position');
     setQuestions(data || []); setLoading(false);
   };
   useEffect(() => { load(); }, [quiz.id]);
+
   if (editing) return (
     <EditQuestionScreen question={editing} quizId={quiz.id}
       onDone={() => { setEditing(null); load(); }} onCancel={() => setEditing(null)} />
   );
+
   const deleteQuestion = async (q) => {
     if (!confirm('Vraag verwijderen?')) return;
     await supabase.from('questions').delete().eq('id', q.id); load();
   };
+
+  const jumpToQuestion = () => {
+    const num = parseInt(jumpTo, 10);
+    if (isNaN(num) || num < 1 || num > questions.length) {
+      alert(`Vul een nummer tussen 1 en ${questions.length} in`);
+      return;
+    }
+    const q = questions[num - 1];
+    const el = questionRefs.current[q.id];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.style.transition = 'box-shadow 0.3s ease';
+      el.style.boxShadow = '0 0 0 3px #fbbf24, 0 10px 30px rgba(251, 191, 36, 0.5)';
+      setTimeout(() => {
+        el.style.boxShadow = '';
+      }, 2000);
+    }
+  };
+
   return (
     <div>
       <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
       <div className="title" style={{ fontSize: '1.8rem' }}>{quiz.title}</div>
+
+      {/* SNELNAVIGATIE */}
+      {questions.length > 0 && (
+        <div className="card" style={{
+          background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.2))',
+          border: '1px solid rgba(168, 85, 247, 0.5)',
+          padding: 14,
+          marginBottom: 14,
+        }}>
+          <h3 style={{ fontSize: '0.95rem', marginBottom: 10 }}>🔍 Snel naar vraag</h3>
+          <div className="row" style={{ marginBottom: 0 }}>
+            <input
+              type="number"
+              min="1"
+              max={questions.length}
+              placeholder={`1 - ${questions.length}`}
+              value={jumpTo}
+              onChange={e => setJumpTo(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') jumpToQuestion(); }}
+              style={{
+                flex: 1, marginBottom: 0, fontSize: '1.1rem', fontWeight: 700,
+                textAlign: 'center',
+              }}
+            />
+            <button className="btn btn-primary" onClick={jumpToQuestion}
+              style={{ width: 'auto', padding: '12px 20px', marginBottom: 0, fontSize: '0.95rem' }}>
+              ➡️ Ga
+            </button>
+          </div>
+          <p style={{ fontSize: '0.75rem', color: '#cbd5e1', marginTop: 8, marginBottom: 0 }}>
+            💡 Typ een nummer en druk Enter
+          </p>
+        </div>
+      )}
+
       {loading ? <div className="card center">Laden...</div>
         : questions.length === 0 ? <div className="card center">Geen vragen.</div>
         : questions.map((q, i) => (
-          <div key={q.id} className="card">
+          <div key={q.id} ref={el => questionRefs.current[q.id] = el} className="card" style={{ transition: 'box-shadow 0.3s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <div style={{ flex: 1 }}>
                 <h3 style={{ marginBottom: 4 }}>{q.round_name ? `[${q.round_name}] ` : ''}#{i + 1}</h3>
@@ -427,6 +486,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [timerRunning, setTimerRunning] = useState(false);
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
+  const [revealSpotify, setRevealSpotify] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -446,6 +506,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setAnswers([]);
+    setRevealSpotify(false);
   }, [question?.id]);
 
   useEffect(() => {
@@ -592,10 +653,25 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               </div>
             )}
             {question.spotify_track_id && (
-              <iframe
-                src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                width="100%" height="110" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy" style={{ borderRadius: 12, marginBottom: 8 }} />
+              <div style={{ marginBottom: 8 }}>
+                <iframe
+                  src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
+                  width="100%" height="110" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy" style={{ borderRadius: 12 }} />
+                {!revealSpotify && (
+                  <div style={{ textAlign: 'center', marginTop: 6 }}>
+                    <button className="btn btn-ghost" onClick={() => setRevealSpotify(true)}
+                      style={{ width: 'auto', padding: '6px 14px', fontSize: '0.75rem', marginBottom: 0 }}>
+                      👁️ Toon nummer/titel (verberg voor spelers)
+                    </button>
+                  </div>
+                )}
+                {revealSpotify && (
+                  <div style={{ textAlign: 'center', marginTop: 6, color: '#fbbf24', fontWeight: 700, fontSize: '0.85rem' }}>
+                    👁️ Nummer/titel zichtbaar (voor jou, niet voor spelers)
+                  </div>
+                )}
+              </div>
             )}
             <div className="question" style={{ fontSize: '1.1rem', marginBottom: 10 }}>{question.question_text}</div>
             {question.question_type === 'estimate' ? (
