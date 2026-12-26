@@ -1,6 +1,7 @@
 /* ============================================
    PATRICK'S PUINHOOP — Volledig CSS
    3D + responsive + host split-screen
+   Telefoon: compact | Desktop/tablet: groter
    ============================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -14,7 +15,6 @@ body {
   position: relative;
 }
 
-/* Aurora achtergrond */
 body::before {
   content: '';
   position: fixed;
@@ -35,7 +35,6 @@ body::before {
   100% { transform: translate(3%, -3%) rotate(-4deg) scale(1.05); }
 }
 
-/* Sterretjes */
 body::after {
   content: '';
   position: fixed;
@@ -338,11 +337,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   flex: 1;
 }
 
-.host-qnum {
-  font-size: 1rem;
-  font-weight: 800;
-  color: #f1f5f9;
-}
+.host-qnum { font-size: 1rem; font-weight: 800; color: #f1f5f9; }
 
 .host-round {
   font-size: 0.7rem;
@@ -398,7 +393,33 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 .host-question-panel::-webkit-scrollbar-thumb,
 .host-right-panel::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 3px; }
 
-/* ============ RESPONSIVE: TELEFOON ============ */
+/* ============ DESKTOP / TABLET: GROTER ============ */
+
+@media (min-width: 769px) {
+  .app { max-width: 1200px; padding: 24px 24px 60px; }
+  .title { font-size: 3rem; }
+  .subtitle { font-size: 1.1rem; }
+  h2 { font-size: 1.5rem; }
+  h3 { font-size: 1.1rem; }
+  .card { padding: 24px; }
+  .btn { padding: 16px 26px; font-size: 1.05rem; }
+  .question { font-size: 1.6rem; }
+  .option { padding: 18px; font-size: 1.15rem; }
+  .team-name { font-size: 1.05rem; }
+  .team-score { font-size: 1.7rem; }
+  .timer { font-size: 3.5rem; }
+  .host-qnum { font-size: 1.2rem; }
+  .host-game-header .timer { font-size: 2.2rem !important; }
+  .host-right-panel { min-width: 320px; max-width: 450px; }
+  .host-question-panel .question { font-size: 1.4rem; }
+  .host-question-panel .option { font-size: 1rem; padding: 14px; }
+  .big-code { font-size: 4rem; }
+  .code-input { font-size: 2.4rem; }
+  .suggestion { padding: 16px; font-size: 1.05rem; }
+  input, textarea, select { padding: 14px; font-size: 1.05rem; }
+}
+
+/* ============ TELEFOON ============ */
 
 @media (max-width: 768px) {
   .host-game { height: auto; max-height: none; }
@@ -427,10 +448,4 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   h2 { font-size: 1.1rem; }
   h3 { font-size: 0.9rem; }
   input, textarea, select { padding: 10px; font-size: 0.9rem; margin-bottom: 8px; }
-}
-
-/* ============ RESPONSIVE: GROOT SCHERM ============ */
-
-@media (min-width: 901px) {
-  .app { max-width: 1000px; }
 }
