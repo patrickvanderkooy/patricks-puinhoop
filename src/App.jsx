@@ -1,0 +1,46 @@
+import { useState } from 'react';
+import HomeScreen from './screens/HomeScreen';
+import AdminScreen from './screens/AdminScreen';
+import PlayerScreen from './screens/PlayerScreen';
+import { playClick, setMuted } from './sounds';
+
+export default function App() {
+  const [screen, setScreen] = useState('home');
+  const [params, setParams] = useState({});
+  const [muted, setMutedState] = useState(false);
+
+  const go = (s, p = {}) => {
+    if (!muted) playClick();
+    setScreen(s);
+    setParams(p);
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMutedState(next);
+    setMuted(next);
+  };
+
+  return (
+    <div className="app">
+      <button
+        onClick={toggleMute}
+        style={{
+          position: 'fixed', top: 14, right: 14, zIndex: 1000,
+          width: 46, height: 46, borderRadius: '50%',
+          background: 'rgba(30,41,59,0.9)',
+          border: '1px solid rgba(148,163,184,0.35)',
+          color: '#f1f5f9', fontSize: '1.2rem', cursor: 'pointer',
+          boxShadow: '0 4px 0 rgba(0,0,0,0.4), 0 6px 14px rgba(0,0,0,0.4)',
+        }}
+        title={muted ? 'Geluid aan' : 'Geluid uit'}
+      >
+        {muted ? '🔇' : '🔊'}
+      </button>
+
+      {screen === 'home' && <HomeScreen go={go} />}
+      {screen === 'admin' && <AdminScreen go={go} params={params} />}
+      {screen === 'player' && <PlayerScreen go={go} params={params} />}
+    </div>
+  );
+}
