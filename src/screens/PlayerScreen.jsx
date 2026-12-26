@@ -180,6 +180,7 @@ function PlayerGame({ session, team, onFinish }) {
         setTimeout(() => setShowMilestone(false), 4000);
       }
 
+      // ⭐ BELANGRIJK: ga pas naar volgende vraag als host doordrukt (idx verandert)
       if (idx >= 0 && idx !== questionIndex) {
         setQuestionIndex(idx); setSelected(null); setEstimateValue(''); setAnswered(false);
         setUsedJoker(false); setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false); setLastUsedJoker(false);
@@ -444,6 +445,9 @@ function PlayerGame({ session, team, onFinish }) {
             </div>
           )}
           <p style={{ color: '#94a3b8', marginTop: 12, fontSize: '0.9rem' }}>Score: {score} · Jokers: {jokers}</p>
+          <p style={{ color: '#fbbf24', marginTop: 10, fontSize: '0.85rem', fontWeight: 700 }}>
+            ⏳ Wachten tot de host doordrukt...
+          </p>
         </div>
       )}
     </div>

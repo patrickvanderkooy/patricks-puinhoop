@@ -556,7 +556,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
   const correctLetter = String.fromCharCode(65 + question.correct_index);
 
-  // Bereken snelste antwoord
   const fastestAnswer = answers.length > 0
     ? answers.reduce((prev, curr) => (curr.response_ms < prev.response_ms ? curr : prev))
     : null;
@@ -635,12 +634,11 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
 
           <button className="btn btn-success" onClick={nextQuestion}
             style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
-            ➡️ Volgende vraag
+            ➡️ Volgende vraag {allTeamsAnswered && '(iedereen is klaar)'}
           </button>
         </div>
 
         <div className="host-right-panel">
-          {/* SNELSTE ANTWOORD BANNER */}
           {fastestAnswer && allTeamsAnswered && (
             <div className="card" style={{
               marginBottom: 8, padding: 12,
@@ -660,7 +658,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             </div>
           )}
 
-          {/* WIE HEEFT GEDRUKT — overzichtelijk */}
           <div className="card" style={{ marginBottom: 8, padding: 14 }}>
             <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>
               📊 Wie heeft gedrukt? ({answeredCount}/{totalTeams})
@@ -704,22 +701,18 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               })}
           </div>
 
-          {/* SCOREBORD */}
           <div className="card" style={{ padding: 14 }}>
             <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>🏆 Scorebord</h3>
-            {teams.map((t, i) => {
-              const a = answers.find(ans => ans.team_id === t.id);
-              return (
-                <div key={t.id} className="team-row" style={{ padding: '8px 10px', marginBottom: 4 }}>
-                  <span className="team-name" style={{ fontSize: '0.85rem' }}>
-                    {i + 1}. {t.emoji} {t.name}
-                    {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
-                    {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
-                  </span>
-                  <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
-                </div>
-              );
-            })}
+            {teams.map((t, i) => (
+              <div key={t.id} className="team-row" style={{ padding: '8px 10px', marginBottom: 4 }}>
+                <span className="team-name" style={{ fontSize: '0.85rem' }}>
+                  {i + 1}. {t.emoji} {t.name}
+                  {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
+                  {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
+                </span>
+                <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
