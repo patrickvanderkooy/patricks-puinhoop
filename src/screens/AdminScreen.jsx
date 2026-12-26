@@ -180,6 +180,7 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [showTest, setShowTest] = useState(false);
 
   const uploadFile = async (file, bucket) => {
     const ext = file.name.split('.').pop() || 'bin';
@@ -227,10 +228,113 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
   const previewImg = imageFile ? URL.createObjectURL(imageFile) : imageUrl;
   const previewAud = audioFile ? URL.createObjectURL(audioFile) : audioUrl;
 
+  // TEST-MODUS
+  if (showTest) {
+    const correctLetter = String.fromCharCode(65 + correct);
+    return (
+      <div>
+        <button className="btn btn-ghost" onClick={() => setShowTest(false)}>← Terug naar editor</button>
+        <div className="title" style={{ fontSize: '1.6rem' }}>🧪 Test-modus</div>
+
+        <div className="card" style={{ background: 'rgba(251, 191, 36, 0.15)', border: '1px solid rgba(251, 191, 36, 0.4)', padding: 12, marginBottom: 14 }}>
+          <p style={{ fontSize: '0.85rem', color: '#fbbf24', fontWeight: 700, marginBottom: 4 }}>
+            🧪 TEST-MODUS
+          </p>
+          <p style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+            Zo ziet de vraag eruit. Test het geluid, de foto en de antwoorden.
+          </p>
+        </div>
+
+        <div className="card" style={{ padding: 16 }}>
+          {previewImg && (
+            <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 12 }}>
+              <img src={previewImg} alt="vraag"
+                style={{
+                  width: '100%', maxHeight: 250, objectFit: 'contain',
+                  transform: `scale(${1 + imageZoom / 100})`,
+                  transformOrigin: `${50 + imageOffsetX}% ${50 + imageOffsetY}%`,
+                }} />
+            </div>
+          )}
+          {previewAud && (
+            <div style={{ marginBottom: 12 }}>
+              <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>🎵 Audio</p>
+              <audio controls src={previewAud} style={{ width: '100%' }} />
+            </div>
+          )}
+          {spotifyUrl && (
+            <div style={{ marginBottom: 12 }}>
+              <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>🎧 Spotify (test)</p>
+              <iframe
+                src={`https://open.spotify.com/embed/track/${extractSpotifyId(spotifyUrl)}?utm_source=generator&theme=0`}
+                width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy" style={{ borderRadius: 12 }} />
+            </div>
+          )}
+          <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{qText || '(Vraagtekst)'}</div>
+
+          {qType === 'multiple_choice' && opts.map((opt, i) => (
+            <div key={i} className="option" style={{
+              cursor: 'default',
+              padding: '12px 14px', fontSize: '0.95rem',
+              background: i === correct ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+            }}>
+              <strong>{String.fromCharCode(65 + i)}.</strong> {opt || '(optie)'}
+              {i === correct && ' ✅'}
+            </div>
+          ))}
+
+          {qType === 'true_false' && (
+            <>
+              <div className="option" style={{ cursor: 'default', background: correct === 0 ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined }}>
+                <strong>A.</strong> Waar {correct === 0 && '✅'}
+              </div>
+              <div className="option" style={{ cursor: 'default', background: correct === 1 ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined }}>
+                <strong>B.</strong> Niet waar {correct === 1 && '✅'}
+              </div>
+            </>
+          )}
+
+          {qType === 'estimate' && (
+            <div className="center" style={{ padding: 10 }}>
+              <p style={{ color: '#94a3b8' }}>Schattingsvraag — juiste antwoord: <strong style={{ color: '#34d399' }}>{correctValue}</strong></p>
+              <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Tolerantie: ±{tolerancePct}%</p>
+            </div>
+          )}
+
+          {qType === 'open' && (
+            <div className="center" style={{ padding: 10 }}>
+              <p style={{ color: '#94a3b8' }}>Open vraag — juiste antwoord: <strong style={{ color: '#34d399' }}>{correctOpen}</strong></p>
+            </div>
+          )}
+
+          {explanation && (
+            <div style={{ marginTop: 12, padding: 12, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.35)', borderRadius: 10 }}>
+              <strong style={{ fontSize: '0.9rem' }}>💡 Uitleg</strong>
+              <p style={{ marginTop: 6, color: '#e9d5ff', fontSize: '0.85rem' }}>{explanation}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="card center" style={{ padding: 12 }}>
+          <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+            ✅ Dit is hoe spelers de vraag zien
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <button className="btn btn-ghost" onClick={onCancel}>← Terug</button>
       <div className="title" style={{ fontSize: '1.6rem' }}>Vraag aanpassen</div>
+
+      <button className="btn btn-warning" onClick={() => setShowTest(true)}
+        style={{ marginBottom: 14 }}>
+        🧪 Test deze vraag
+      </button>
+
       <div className="card">
         <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>Vraagtype</label>
         <select value={qType} onChange={e => { setQType(e.target.value); setCorrect(0); }}>
@@ -273,6 +377,13 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
               <input type="number" value={imageOffsetY} onChange={e => setImageOffsetY(+e.target.value)} />
             </div>
           </div>
+        </div>
+
+        <div style={{ marginTop: 12 }}>
+          <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🎵 Audio (optioneel)</label>
+          <input type="file" accept="audio/*" onChange={e => setAudioFile(e.target.files?.[0] || null)} />
+          {previewAud && <audio controls src={previewAud} style={{ width: '100%', marginTop: 10 }} />}
+          {audioUrl && <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setAudioUrl(''); setAudioFile(null); }}>Verwijder huidig geluid</button>}
         </div>
 
         <div style={{ marginTop: 12 }}>
@@ -671,28 +782,12 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                     <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
                       Muziek wordt afgespeeld...
                     </p>
-                    <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 6 }}>
-                      De titel is verborgen — spelers raden het nummer
-                    </p>
+                    <iframe
+                      src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
+                      width="100%" height="110" frameBorder="0"
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      loading="lazy" style={{ borderRadius: 12, marginTop: 10 }} />
                   </>
-                )}
-                {showSpotifyPlayer && (
-                  <iframe
-                    key={`spotify-${question.spotify_track_id}-${showSpotifyPlayer}`}
-                    src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0&autoplay=1`}
-                    width="300" height="100" frameBorder="0"
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                    loading="eager"
-                    style={{
-                      position: 'fixed',
-                      left: '-9999px',
-                      top: '-9999px',
-                      width: '1px',
-                      height: '1px',
-                      border: 'none',
-                      opacity: 0.01,
-                    }}
-                  />
                 )}
               </div>
             )}
