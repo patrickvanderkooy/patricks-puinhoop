@@ -674,21 +674,25 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                     <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 6 }}>
                       De titel is verborgen — spelers raden het nummer
                     </p>
-                    <div style={{
-                      position: 'absolute',
-                      opacity: 0.01,
-                      pointerEvents: 'none',
+                  </>
+                )}
+                {showSpotifyPlayer && (
+                  <iframe
+                    key={`spotify-${question.spotify_track_id}-${showSpotifyPlayer}`}
+                    src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0&autoplay=1`}
+                    width="300" height="100" frameBorder="0"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="eager"
+                    style={{
+                      position: 'fixed',
+                      left: '-9999px',
+                      top: '-9999px',
                       width: '1px',
                       height: '1px',
-                      overflow: 'hidden',
-                    }}>
-                      <iframe
-                        src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0&autoplay=1`}
-                        width="300" height="100" frameBorder="0"
-                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                        loading="lazy" />
-                    </div>
-                  </>
+                      border: 'none',
+                      opacity: 0.01,
+                    }}
+                  />
                 )}
               </div>
             )}
