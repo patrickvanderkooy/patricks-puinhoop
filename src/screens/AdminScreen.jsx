@@ -427,7 +427,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [timerRunning, setTimerRunning] = useState(false);
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
-  const [autoAdvanceTimer, setAutoAdvanceTimer] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -447,7 +446,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setAnswers([]);
-    if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); setAutoAdvanceTimer(null); }
   }, [question?.id]);
 
   useEffect(() => {
@@ -479,20 +477,12 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             setPerfectSoundPlayed(true);
           }
         }
-        // Auto-verder na 3 seconden als alle teams gedrukt hebben
-        if (!autoAdvanceTimer) {
-          const t = setTimeout(() => {
-            nextQuestion();
-          }, 3000);
-          setAutoAdvanceTimer(t);
-        }
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed, autoAdvanceTimer]);
+  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
 
   const nextQuestion = async () => {
-    if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); setAutoAdvanceTimer(null); }
     setTimerRunning(false);
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
@@ -640,7 +630,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
 
           <button className="btn btn-success" onClick={nextQuestion}
             style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
-            ➡️ Volgende vraag {allTeamsAnswered && '(gaat automatisch...)'}
+            ➡️ Volgende vraag
           </button>
         </div>
 
