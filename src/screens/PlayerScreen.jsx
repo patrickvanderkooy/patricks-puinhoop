@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 import { generateNames } from '../teamNameGenerator';
-import { playCorrect, playWrong, playTick, playTimeout, playQuestion } from '../sounds';
+import { playCorrect, playWrong, playTick, playTimeout, playQuestion, playStreak, playClick } from '../sounds';
 
 export default function PlayerScreen({ go }) {
   const [step, setStep] = useState('code');
@@ -148,9 +148,13 @@ function PlayerGame({ session, team, onFinish }) {
   const [showIntro, setShowIntro] = useState(true);
   const [showMilestone, setShowMilestone] = useState(false);
   const [teams, setTeams] = useState([]);
+  const [lastPoints, setLastPoints] = useState(0);
+  const [lastSpeedBonus, setLastSpeedBonus] = useState(0);
+  const [isCorrectLast, setIsCorrectLast] = useState(false);
 
   const question = questionIndex >= 0 && questionIndex < questions.length ? questions[questionIndex] : null;
   const timerRef = useRef(null);
+  const questionStartRef = useRef(Date.now());
 
   useEffect(() => {
     (async () => {
@@ -176,7 +180,10 @@ function PlayerGame({ session, team, onFinish }) {
       }
 
       if (idx >= 0 && idx !== questionIndex) {
-        setQuestionIndex(idx); setSelected(null); setEstimateValue(''); setAnswered(false); setUsedJoker(false); playQuestion();
+        setQuestionIndex(idx); setSelected(null); setEstimateValue(''); setAnswered(false);
+        setUsedJoker(false); setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false);
+        questionStartRef.current = Date.now();
+        playQuestion();
       }
     }, 1000);
     return () => clearInterval(interval);
@@ -205,8 +212,12 @@ function PlayerGame({ session, team, onFinish }) {
     setAnswered(true);
     if (timerRef.current) clearInterval(timerRef.current);
 
+    const timeElapsedMs = Date.now() - questionStartRef.current;
+    const timeLimitMs = (question.time_limit_sec || 20) * 1000;
+    const speedRatio = Math.max(0, Math.min(1, 1 - timeElapsedMs / timeLimitMs));
+
     let isCorrect = false;
-    let points = 0;
+    let basePoints = 0;
     let answerData = 0;
 
     if (question.question_type === 'estimate') {
@@ -217,40 +228,48 @@ function PlayerGame({ session, team, onFinish }) {
       const upper = correct * (1 + tolerance);
       isCorrect = !isNaN(guess) && guess >= lower && guess <= upper;
       answerData = isNaN(guess) ? 0 : Math.round(guess);
-      points = isCorrect ? question.points : 0;
+      basePoints = isCorrect ? question.points : 0;
     } else {
       const finalAnswer = auto || selected === null ? -1 : selected;
       isCorrect = finalAnswer === question.correct_index;
       answerData = finalAnswer === -1 ? 0 : finalAnswer;
-      points = isCorrect ? question.points : 0;
+      basePoints = isCorrect ? question.points : 0;
     }
 
+    let points = basePoints;
+    let speedBonusPct = 0;
     let newStreak = isCorrect ? streak + 1 : 0;
     let newJokers = jokers;
 
     if (!isCorrect && usedJoker && jokers > 0) {
-      // Joker: fout antwoord wordt behandeld als goed met +50% punten
       points = Math.round(question.points * 1.5);
       isCorrect = true;
       newJokers = jokers - 1;
-    } else if (isCorrect && newStreak >= 3) {
-      points += Math.round(points * 0.5);
+    } else if (isCorrect) {
+      speedBonusPct = Math.round(speedRatio * 100);
+      points = Math.round(basePoints * (1 + speedRatio));
     }
+
+    if (isCorrect && newStreak >= 3) points = Math.round(points * 1.5);
 
     await supabase.from('answers').insert({
       session_id: session.id, team_id: team.id, question_id: question.id,
       answer_index: answerData, is_correct: isCorrect,
-      points_earned: points, response_ms: 0,
+      points_earned: points, response_ms: timeElapsedMs,
+      time_ms: timeElapsedMs, speed_bonus_pct: speedBonusPct,
     });
 
     if (isCorrect) {
       playCorrect();
+      if (newStreak >= 3) setTimeout(() => playStreak(), 300);
       const newScore = score + points;
       setScore(newScore); setStreak(newStreak); setJokers(newJokers);
       await supabase.from('teams').update({ score: newScore, streak: newStreak, jokers: newJokers }).eq('id', team.id);
+      setLastPoints(points); setLastSpeedBonus(speedBonusPct); setIsCorrectLast(true);
     } else {
       playWrong(); setStreak(0);
       await supabase.from('teams').update({ streak: 0 }).eq('id', team.id);
+      setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false);
     }
   };
 
@@ -258,24 +277,19 @@ function PlayerGame({ session, team, onFinish }) {
     return (
       <div className="podium-overlay">
         <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2rem' }}>De Regels</div>
+        <div className="title" style={{ fontSize: '1.8rem' }}>De Regels</div>
         <div className="card">
-          <h3>📋 Zo werkt het</h3>
-          <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8, color: '#cbd5e1' }}>
-            <li>✅ <strong>Goed antwoord</strong> = volle punten</li>
-            <li>🔥 <strong>3 op rij goed</strong> = +50% bonus</li>
-            <li>🃏 <strong>1 Joker</strong> = fout antwoord wordt beloond met +50% (eenmalig per team)</li>
-            <li>⏱️ <strong>Timer</strong> tikt af — te laat = 0 punten</li>
-            <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie = punten</li>
-            <li>🏆 <strong>Tussenstand</strong> na elke 3 vragen</li>
+          <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.7, color: '#cbd5e1', fontSize: '0.95rem' }}>
+            <li>✅ <strong>Goed</strong> = punten</li>
+            <li>⚡ <strong>Sneller</strong> = meer punten (tot +100%)</li>
+            <li>🔥 <strong>3 op rij</strong> = +50% bonus</li>
+            <li>🃏 <strong>1 Joker</strong> per team</li>
+            <li>🎯 <strong>Schatting</strong> = binnen tolerantie</li>
           </ul>
         </div>
-        <div className="card center">
-          <p style={{ fontSize: '1.1rem', color: '#fbbf24' }}>Klaar? Druk op "Ik ben er klaar voor"!</p>
-          <button className="btn btn-success" onClick={() => setShowIntro(false)}>
-            🚀 Ik ben er klaar voor!
-          </button>
-        </div>
+        <button className="btn btn-success" onClick={() => setShowIntro(false)}>
+          🚀 Ik ben er klaar voor!
+        </button>
       </div>
     );
   }
@@ -285,13 +299,14 @@ function PlayerGame({ session, team, onFinish }) {
     return (
       <div className="podium-overlay" key={`ms-${questionIndex}`}>
         <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2rem' }}>🏆 Tussenstand</div>
+        <div className="title" style={{ fontSize: '1.8rem' }}>🏆 Tussenstand</div>
         <div className="card">
           {sorted.map((t, i) => (
             <div key={t.id} className="team-row"
               style={{
                 background: t.id === team.id ? 'linear-gradient(135deg, #a855f7, #6d28d9)' : undefined,
                 animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
+                padding: '10px 14px',
               }}>
               <span className="team-name">
                 {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
@@ -318,15 +333,17 @@ function PlayerGame({ session, team, onFinish }) {
 
   return (
     <div>
-      <div className="title" style={{ fontSize: '1.4rem' }}>Vraag {questionIndex + 1}</div>
-      {streak >= 2 && <div className="streak-badge">🔥 {streak} op rij goed!</div>}
-      <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`}>{timeLeft}s</div>
-      <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <div className="title" style={{ fontSize: '1.2rem', margin: 0 }}>Vraag {questionIndex + 1}</div>
+        {streak >= 2 && <div className="streak-badge" style={{ margin: 0, fontSize: '0.95rem' }}>🔥 {streak}</div>}
+      </div>
+      <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`} style={{ fontSize: '2.4rem', margin: '6px 0' }}>{timeLeft}s</div>
+      <div className="card" style={{ padding: 16 }}>
         {question.image_url && (
-          <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 16 }}>
+          <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 12 }}>
             <img src={question.image_url} alt="vraag"
               style={{
-                width: '100%', maxHeight: 250, objectFit: 'contain',
+                width: '100%', maxHeight: 200, objectFit: 'contain',
                 transform: `scale(${1 + (question.image_zoom || 0) / 100})`,
                 transformOrigin: `${50 + (question.image_offset_x || 0)}% ${50 + (question.image_offset_y || 0)}%`,
               }} />
@@ -335,19 +352,19 @@ function PlayerGame({ session, team, onFinish }) {
         {question.spotify_track_id && (
           <iframe
             src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-            width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy" style={{ borderRadius: 12, marginBottom: 16 }} />
+            width="100%" height="120" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            loading="lazy" style={{ borderRadius: 12, marginBottom: 12 }} />
         )}
-        <div className="question">{question.question_text}</div>
+        <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{question.question_text}</div>
 
         {question.question_type === 'estimate' ? (
           <div>
             <input type="number" placeholder="Typ je schatting..." value={estimateValue}
               onChange={e => setEstimateValue(e.target.value)}
               disabled={answered}
-              style={{ fontSize: '1.3rem', textAlign: 'center', fontWeight: 700 }} />
-            <p style={{ color: '#94a3b8', fontSize: '0.85rem', textAlign: 'center' }}>
-              Binnen {question.tolerance_pct || 10}% van het juiste antwoord = punten!
+              style={{ fontSize: '1.2rem', textAlign: 'center', fontWeight: 700 }} />
+            <p style={{ color: '#94a3b8', fontSize: '0.8rem', textAlign: 'center' }}>
+              ±{question.tolerance_pct || 10}% tolerantie
             </p>
           </div>
         ) : (
@@ -357,7 +374,8 @@ function PlayerGame({ session, team, onFinish }) {
             else if (i === selected) cls += ' selected';
             return (
               <button key={i} type="button" className={cls} disabled={answered}
-                onClick={() => { if (!answered) setSelected(i); }}>
+                onClick={() => { if (!answered) { setSelected(i); playClick(); } }}
+                style={{ padding: '12px 14px', fontSize: '0.95rem' }}>
                 <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
               </button>
             );
@@ -368,52 +386,56 @@ function PlayerGame({ session, team, onFinish }) {
       {!answered && (
         <>
           {jokers > 0 && !usedJoker && (
-            <button className="btn btn-warning" onClick={() => setUsedJoker(true)}
-              style={{ marginBottom: 8 }}>
-              🃏 Joker inzetten (fout antwoord = +50% punten)
+            <button className="btn btn-warning" onClick={() => { setUsedJoker(true); playClick(); }}
+              style={{ marginBottom: 8, padding: '10px 16px', fontSize: '0.9rem' }}>
+              🃏 Joker (+50% bij fout)
             </button>
           )}
           {usedJoker && jokers > 0 && (
-            <div className="card center" style={{ background: 'rgba(251, 191, 36, 0.2)', border: '1px solid #fbbf24' }}>
-              <p style={{ color: '#fbbf24', fontWeight: 700 }}>🃏 Joker actief — jouw antwoord wordt beloond!</p>
+            <div className="card center" style={{ background: 'rgba(251, 191, 36, 0.2)', border: '1px solid #fbbf24', padding: 10, marginBottom: 8 }}>
+              <p style={{ color: '#fbbf24', fontWeight: 700, fontSize: '0.9rem' }}>🃏 Joker actief!</p>
             </div>
           )}
           <button className="btn btn-success" onClick={() => submitAnswer(false)}
-            disabled={question.question_type === 'estimate' ? !estimateValue : selected === null}>
+            disabled={question.question_type === 'estimate' ? !estimateValue : selected === null}
+            style={{ padding: '14px 24px' }}>
             Antwoord bevestigen
           </button>
         </>
       )}
       {answered && (
-        <div className="card center">
-          <p style={{ fontSize: '1.2rem', fontWeight: 700 }}>
-            {question.question_type === 'estimate'
-              ? (parseFloat(estimateValue) >= question.correct_value * (1 - (question.tolerance_pct || 10)/100) && parseFloat(estimateValue) <= question.correct_value * (1 + (question.tolerance_pct || 10)/100)
-                ? '🎉 Goed!' : '❌ Helaas!')
-              : (selected === question.correct_index ? '🎉 Goed!' : '❌ Helaas!')}
+        <div className="card center" style={{ padding: 16 }}>
+          <p style={{ fontSize: '1.1rem', fontWeight: 800 }}>
+            {isCorrectLast ? '🎉 Goed!' : '❌ Helaas!'}
           </p>
+          {isCorrectLast && lastPoints > 0 && (
+            <p style={{ color: '#fbbf24', fontWeight: 700, marginTop: 6 }}>
+              +{lastPoints} punten
+              {lastSpeedBonus > 0 && <span style={{ color: '#34d399', marginLeft: 6 }}>⚡ +{lastSpeedBonus}% snelheid</span>}
+            </p>
+          )}
           {question.question_type === 'estimate' && (
-            <p style={{ color: '#34d399', marginTop: 8 }}>
-              Het juiste antwoord was <strong>{question.correct_value}</strong>
+            <p style={{ color: '#34d399', marginTop: 8, fontSize: '0.9rem' }}>
+              Juiste antwoord: <strong>{question.correct_value}</strong>
             </p>
           )}
           {question.question_type !== 'estimate' && correctOption && (
-            <p style={{ color: '#34d399', marginTop: 8 }}>
-              Het juiste antwoord is <strong>{correctLetter}. {correctOption}</strong>
+            <p style={{ color: '#34d399', marginTop: 8, fontSize: '0.9rem' }}>
+              Juiste: <strong>{correctLetter}. {correctOption}</strong>
             </p>
           )}
           {question.explanation && (
             <div style={{
-              marginTop: 14, padding: 14,
+              marginTop: 12, padding: 12,
               background: 'rgba(168,85,247,0.15)',
               border: '1px solid rgba(168,85,247,0.35)',
               borderRadius: 10, textAlign: 'left'
             }}>
-              <strong>💡 Wist je dit?</strong>
-              <p style={{ marginTop: 6, color: '#e9d5ff' }}>{question.explanation}</p>
+              <strong style={{ fontSize: '0.9rem' }}>💡 Wist je dit?</strong>
+              <p style={{ marginTop: 6, color: '#e9d5ff', fontSize: '0.85rem' }}>{question.explanation}</p>
             </div>
           )}
-          <p style={{ color: '#94a3b8', marginTop: 14 }}>Score: {score} · Jokers: {jokers}</p>
+          <p style={{ color: '#94a3b8', marginTop: 12, fontSize: '0.9rem' }}>Score: {score} · Jokers: {jokers}</p>
         </div>
       )}
     </div>

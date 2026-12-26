@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import HomeScreen from './screens/HomeScreen';
 import AdminScreen from './screens/AdminScreen';
 import PlayerScreen from './screens/PlayerScreen';
@@ -8,8 +8,26 @@ export default function App() {
   const [screen, setScreen] = useState('home');
   const [params, setParams] = useState({});
   const [muted, setMutedState] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+
+  const unlockAudio = () => {
+    if (audioUnlocked) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') ctx.resume();
+      setAudioUnlocked(true);
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    const handler = () => unlockAudio();
+    document.addEventListener('click', handler, { once: true });
+    return () => document.removeEventListener('click', handler);
+  }, []);
 
   const go = (s, p = {}) => {
+    unlockAudio();
     if (!muted) playClick();
     setScreen(s);
     setParams(p);
@@ -37,6 +55,21 @@ export default function App() {
       >
         {muted ? '🔇' : '🔊'}
       </button>
+
+      {!audioUnlocked && screen === 'home' && (
+        <div
+          onClick={unlockAudio}
+          style={{
+            position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)',
+            background: 'rgba(168, 85, 247, 0.95)', color: 'white',
+            padding: '10px 20px', borderRadius: 20, fontWeight: 700, fontSize: '0.9rem',
+            cursor: 'pointer', zIndex: 1000, boxShadow: '0 4px 20px rgba(168,85,247,0.5)',
+            animation: 'pulse 1.5s infinite',
+          }}
+        >
+          🔊 Tik voor geluid
+        </div>
+      )}
 
       {screen === 'home' && <HomeScreen go={go} />}
       {screen === 'admin' && <AdminScreen go={go} params={params} />}

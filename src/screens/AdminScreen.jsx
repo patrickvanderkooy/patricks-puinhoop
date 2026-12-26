@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { playStart, playWin, playJoin } from '../sounds';
+import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause } from '../sounds';
 
 export default function AdminScreen({ go }) {
   const [mode, setMode] = useState('menu');
@@ -15,7 +15,7 @@ export default function AdminScreen({ go }) {
       </div>
       <div className="card">
         <h2>✏️ Quizzen beheren</h2>
-        <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden invullen, foto's & muziek</p>
+        <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto's, muziek</p>
         <button className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
       </div>
       <div className="card">
@@ -293,7 +293,7 @@ function HostChooseQuiz({ onBack }) {
   const [session, setSession] = useState(null);
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('choose');
-  const [options, setOptions] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: false });
+  const [options, setOptions] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: true });
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
@@ -330,7 +330,7 @@ function HostChooseQuiz({ onBack }) {
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
           <input type="checkbox" checked={options.speedBonus}
             onChange={e => setOptions({ ...options, speedBonus: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
-          ⚡ Snelheidsbonus
+          ⚡ Snelheidsbonus (Kahoot-stijl)
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
           <input type="checkbox" checked={options.shuffleQuestions}
@@ -419,12 +419,15 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [question, setQuestion] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [teams, setTeams] = useState([]);
+  const [answers, setAnswers] = useState([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
-  const [showExplanation, setShowExplanation] = useState(false);
   const [showMilestone, setShowMilestone] = useState(false);
   const [showRules, setShowRules] = useState(true);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
+  const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
+  const [autoAdvanceTimer, setAutoAdvanceTimer] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -440,7 +443,11 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   useEffect(() => {
     if (!question) return;
     setTimeLeft(question.time_limit_sec || 20);
-    setTimerRunning(false);
+    setTimerRunning(true);
+    setAllDoneSoundPlayed(false);
+    setPerfectSoundPlayed(false);
+    setAnswers([]);
+    if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); setAutoAdvanceTimer(null); }
   }, [question?.id]);
 
   useEffect(() => {
@@ -449,9 +456,46 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     return () => clearTimeout(t);
   }, [timerRunning, timeLeft]);
 
+  useEffect(() => {
+    if (!question) return;
+    const interval = setInterval(async () => {
+      const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
+      setTeams(ts || []);
+      const { data: ans } = await supabase.from('answers').select('*').eq('session_id', sessionId).eq('question_id', question.id);
+      setAnswers(ans || []);
+
+      const total = ts?.length || 0;
+      const answered = ans?.length || 0;
+
+      if (total > 0 && answered >= total) {
+        if (!allDoneSoundPlayed) {
+          playAllDone();
+          setAllDoneSoundPlayed(true);
+        }
+        if (!perfectSoundPlayed) {
+          const allCorrect = ans.every(a => a.is_correct);
+          if (allCorrect && ans.length > 0) {
+            setTimeout(() => { playPerfect(); playApplause(); }, 400);
+            setPerfectSoundPlayed(true);
+          }
+        }
+        // Auto-verder na 3 seconden als alle teams gedrukt hebben
+        if (!autoAdvanceTimer) {
+          const t = setTimeout(() => {
+            nextQuestion();
+          }, 3000);
+          setAutoAdvanceTimer(t);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed, autoAdvanceTimer]);
+
   const nextQuestion = async () => {
-    setShowExplanation(false);
+    if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); setAutoAdvanceTimer(null); }
     setTimerRunning(false);
+    setAllDoneSoundPlayed(false);
+    setPerfectSoundPlayed(false);
     const { data: sess } = await supabase.from('sessions').select('quiz_id').eq('id', sessionId).single();
     const { data: qs } = await supabase.from('questions').select('*').eq('quiz_id', sess.quiz_id).order('position');
     const next = currentIndex + 1;
@@ -467,14 +511,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     if (isMilestone) setShowMilestone(true);
   };
 
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
-      setTeams(ts || []);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [sessionId]);
-
   if (!question) return <div className="card">Laden...</div>;
 
   if (showRules) {
@@ -485,16 +521,14 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         <div className="card">
           <h3>📋 Zo werkt het</h3>
           <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8, color: '#cbd5e1' }}>
-            <li>✅ <strong>Goed antwoord</strong> = volle punten</li>
+            <li>✅ <strong>Goed antwoord</strong> = punten</li>
+            <li>⚡ <strong>Sneller antwoorden</strong> = meer punten</li>
             <li>🔥 <strong>3 op rij goed</strong> = +50% bonus</li>
-            <li>🃏 <strong>1 Joker</strong> = fout antwoord wordt beloond met +50% (eenmalig per team)</li>
-            <li>⏱️ <strong>Timer</strong> tikt af — te laat = 0 punten</li>
-            <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie = punten</li>
-            <li>🏆 <strong>Tussenstand</strong> na elke 3 vragen</li>
+            <li>🃏 <strong>1 Joker</strong> per team</li>
+            <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie</li>
           </ul>
         </div>
         <div className="card center">
-          <p style={{ fontSize: '1.1rem', color: '#fbbf24' }}>Klaar? Start de quiz!</p>
           <button className="btn btn-success" onClick={() => { setShowRules(false); playStart(); }}>
             🚀 Start de quiz
           </button>
@@ -526,87 +560,126 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     );
   }
 
+  const answeredTeamIds = answers.map(a => a.team_id);
+  const totalTeams = teams.length;
+  const answeredCount = answeredTeamIds.length;
+  const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
+  const correctLetter = String.fromCharCode(65 + question.correct_index);
+
   return (
-    <div>
-      <button className="btn btn-danger" onClick={onStop} style={{ marginBottom: 16 }}>🛑 Stop quiz voortijdig</button>
-      <div className="title" style={{ fontSize: '1.8rem' }}>Vraag {currentIndex + 1} / {totalQuestions}</div>
-      <div style={{ textAlign: 'center', marginBottom: 10 }}>
-        <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`}>{timeLeft}s</div>
-        <button className="btn btn-ghost" onClick={() => setTimerRunning(!timerRunning)} style={{ width: 'auto', padding: '8px 16px' }}>
-          {timerRunning ? '⏸️ Pauzeer timer' : '▶️ Start timer'}
-        </button>
-      </div>
-      <div className="card">
-        {question.image_url && (
-          <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 16 }}>
-            <img src={question.image_url} alt="vraag"
-              style={{
-                width: '100%', maxHeight: 300, objectFit: 'contain',
-                transform: `scale(${1 + (question.image_zoom || 0) / 100})`,
-                transformOrigin: `${50 + (question.image_offset_x || 0)}% ${50 + (question.image_offset_y || 0)}%`,
-              }} />
-          </div>
-        )}
-        {question.spotify_track_id && (
-          <iframe
-            src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-            width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy" style={{ borderRadius: 12, marginBottom: 16 }} />
-        )}
-        <div className="question">{question.question_text}</div>
-        {question.question_type === 'estimate' ? (
-          <div className="center">
-            <p style={{ color: '#94a3b8' }}>Spelers voeren een getal in</p>
-            <p style={{ fontSize: '0.9rem', color: '#fbbf24', marginTop: 8 }}>
-              Tolerantie: ±{question.tolerance_pct || 10}%
-            </p>
-          </div>
-        ) : (
-          question.options && question.options.map((opt, i) => (
-            <div key={i} className="option" style={{ cursor: 'default' }}>
-              <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
-            </div>
-          ))
-        )}
+    <div className="host-game">
+      <div className="host-game-header">
+        <div className="host-header-left">
+          <span className="host-qnum">Vraag {currentIndex + 1} / {totalQuestions}</span>
+          {question.round_name && <span className="host-round">{question.round_name}</span>}
+        </div>
+        <div className="host-header-center">
+          <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`} style={{ fontSize: '1.8rem', margin: 0 }}>{timeLeft}s</div>
+        </div>
+        <div className="host-header-right">
+          <button className="btn btn-danger" onClick={onStop}
+            style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem', marginBottom: 0 }}>
+            🛑 Stop
+          </button>
+        </div>
       </div>
 
-      <div className="card">
-        <button className="btn btn-warning" onClick={() => setShowExplanation(!showExplanation)} style={{ marginBottom: 12 }}>
-          {showExplanation ? '🙈 Verberg uitleg' : '💡 Toon uitleg & antwoord'}
-        </button>
-        {showExplanation && (
-          <div>
-            {question.question_type === 'estimate' ? (
-              <p style={{ fontWeight: 700, color: '#34d399', marginBottom: 10 }}>
-                ✅ Juiste antwoord: <strong>{question.correct_value}</strong>
-              </p>
-            ) : (
-              <p style={{ fontWeight: 700, color: '#34d399', marginBottom: 10 }}>
-                ✅ Juiste antwoord: {String.fromCharCode(65 + question.correct_index)}. {question.options?.[question.correct_index]}
-              </p>
+      <div className="host-game-body">
+        <div className="host-question-panel">
+          <div className="card" style={{ marginBottom: 8 }}>
+            {question.image_url && (
+              <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 8 }}>
+                <img src={question.image_url} alt="vraag"
+                  style={{
+                    width: '100%', maxHeight: 180, objectFit: 'contain',
+                    transform: `scale(${1 + (question.image_zoom || 0) / 100})`,
+                    transformOrigin: `${50 + (question.image_offset_x || 0)}% ${50 + (question.image_offset_y || 0)}%`,
+                  }} />
+              </div>
             )}
-            {question.explanation && (
-              <div style={{ padding: 12, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.35)', borderRadius: 10 }}>
-                <strong>💡 Uitleg:</strong> {question.explanation}
+            {question.spotify_track_id && (
+              <iframe
+                src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
+                width="100%" height="110" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy" style={{ borderRadius: 12, marginBottom: 8 }} />
+            )}
+            <div className="question" style={{ fontSize: '1.1rem', marginBottom: 10 }}>{question.question_text}</div>
+            {question.question_type === 'estimate' ? (
+              <div className="center">
+                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Spelers voeren een getal in (±{question.tolerance_pct || 10}%)</p>
+              </div>
+            ) : (
+              question.options && question.options.map((opt, i) => (
+                <div key={i} className="option" style={{
+                  cursor: 'default', padding: '10px 12px', fontSize: '0.9rem', marginBottom: 6,
+                  background: allTeamsAnswered && i === question.correct_index ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+                }}>
+                  <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
+                </div>
+              ))
+            )}
+            {(allTeamsAnswered || timeLeft === 0) && (
+              <div style={{ marginTop: 10, padding: 10, background: 'rgba(52,211,153,0.15)', border: '1px solid rgba(52,211,153,0.4)', borderRadius: 8 }}>
+                {question.question_type === 'estimate' ? (
+                  <p style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>
+                    ✅ Juiste antwoord: <strong>{question.correct_value}</strong>
+                  </p>
+                ) : (
+                  <p style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>
+                    ✅ Juiste antwoord: <strong>{correctLetter}. {question.options?.[question.correct_index]}</strong>
+                  </p>
+                )}
+                {question.explanation && (
+                  <p style={{ fontSize: '0.85rem', marginTop: 6, color: '#e9d5ff' }}>
+                    💡 {question.explanation}
+                  </p>
+                )}
               </div>
             )}
           </div>
-        )}
-      </div>
 
-      <div className="card">
-        <h3>🏆 Live scorebord</h3>
-        {teams.map((t, i) => (
-          <div key={t.id} className="team-row">
-            <span className="team-name">{i + 1}. {t.emoji} {t.name}
-              {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 6 }}>🔥{t.streak}</span>}
-              {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 6 }}>🃏</span>}
-            </span>
-            <span className="team-score">{t.score}</span>
+          <button className="btn btn-success" onClick={nextQuestion}
+            style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
+            ➡️ Volgende vraag {allTeamsAnswered && '(gaat automatisch...)'}
+          </button>
+        </div>
+
+        <div className="host-right-panel">
+          <div className="card" style={{ marginBottom: 8, padding: 14 }}>
+            <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>
+              📊 Wie heeft gedrukt? ({answeredCount}/{totalTeams})
+              {allTeamsAnswered && <span style={{ color: '#fbbf24', marginLeft: 6 }}>🎉</span>}
+            </h3>
+            {totalTeams === 0 ? <p style={{ color: '#94a3b8', fontSize: '0.8rem' }}>Nog geen teams</p>
+              : teams.map(t => {
+                const a = answers.find(ans => ans.team_id === t.id);
+                const status = a ? (a.is_correct ? '✅' : '❌') : '⏳';
+                const bg = a ? (a.is_correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)') : 'rgba(148,163,184,0.15)';
+                return (
+                  <div key={t.id} className="team-row"
+                    style={{ background: bg, padding: '8px 10px', marginBottom: 4, fontSize: '0.85rem' }}>
+                    <span className="team-name" style={{ fontSize: '0.85rem' }}>{t.emoji} {t.name}</span>
+                    <span style={{ fontSize: '1.1rem' }}>{status}</span>
+                  </div>
+                );
+              })}
           </div>
-        ))}
+
+          <div className="card" style={{ padding: 14 }}>
+            <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>🏆 Scorebord</h3>
+            {teams.map((t, i) => (
+              <div key={t.id} className="team-row" style={{ padding: '8px 10px', marginBottom: 4 }}>
+                <span className="team-name" style={{ fontSize: '0.85rem' }}>
+                  {i + 1}. {t.emoji} {t.name}
+                  {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
+                  {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
+                </span>
+                <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-      <button className="btn btn-success" onClick={nextQuestion}>➡️ Volgende vraag</button>
     </div>
   );
 }
