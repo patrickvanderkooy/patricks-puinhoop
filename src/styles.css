@@ -1,6 +1,5 @@
 /* ============================================
-   PATRICK'S PUINHOOP — FLASHY EDITIE
-   3D + alle effecten + responsive
+   PATRICK'S PUINHOOP — FLASHY + GROTER OP DESKTOP
    ============================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -14,7 +13,6 @@ body {
   position: relative;
 }
 
-/* Aurora achtergrond */
 body::before {
   content: '';
   position: fixed;
@@ -36,7 +34,6 @@ body::before {
   100% { transform: translate(3%, -3%) rotate(-4deg) scale(1.05); }
 }
 
-/* Sterretjes */
 body::after {
   content: '';
   position: fixed;
@@ -232,34 +229,10 @@ input:focus, textarea:focus, select:focus {
 .option:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 rgba(0,0,0,0.45), 0 10px 20px rgba(0,0,0,0.55), 0 0 0 1px rgba(168,85,247,0.45); }
 .option:active:not(:disabled) { transform: translateY(2px); }
 .option.selected { background: linear-gradient(180deg, #3b82f6, #1d4ed8); border-color: #93c5fd; box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.6); transform: translateY(-2px); }
-
-.option.correct {
-  background: linear-gradient(180deg, #22c55e, #15803d);
-  border-color: #86efac;
-  box-shadow: 0 4px 0 #14532d, 0 0 0 2px rgba(134,239,172,0.7), 0 0 30px rgba(34,197,94,0.6);
-  animation: correctPop 0.6s ease;
-}
-@keyframes correctPop {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.08); box-shadow: 0 0 50px rgba(34,197,94,0.9); }
-  100% { transform: scale(1); }
-}
-
-.option.wrong {
-  background: linear-gradient(180deg, #ef4444, #b91c1c);
-  border-color: #fca5a5;
-  box-shadow: 0 4px 0 #7f1d1d, 0 0 0 2px rgba(252,165,165,0.7);
-  animation: wrongShake 0.5s ease;
-}
-@keyframes wrongShake {
-  0%,100% { transform: translateX(0); }
-  15% { transform: translateX(-10px); }
-  30% { transform: translateX(10px); }
-  45% { transform: translateX(-8px); }
-  60% { transform: translateX(8px); }
-  75% { transform: translateX(-4px); }
-}
-
+.option.correct { background: linear-gradient(180deg, #22c55e, #15803d); border-color: #86efac; box-shadow: 0 4px 0 #14532d, 0 0 0 2px rgba(134,239,172,0.7), 0 0 30px rgba(34,197,94,0.6); animation: correctPop 0.6s ease; }
+@keyframes correctPop { 0% { transform: scale(1); } 30% { transform: scale(1.08); box-shadow: 0 0 50px rgba(34,197,94,0.9); } 100% { transform: scale(1); } }
+.option.wrong { background: linear-gradient(180deg, #ef4444, #b91c1c); border-color: #fca5a5; box-shadow: 0 4px 0 #7f1d1d, 0 0 0 2px rgba(252,165,165,0.7); animation: wrongShake 0.5s ease; }
+@keyframes wrongShake { 0%,100% { transform: translateX(0); } 15% { transform: translateX(-10px); } 30% { transform: translateX(10px); } 45% { transform: translateX(-8px); } 60% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
 .option:disabled { cursor: default; }
 
 /* ============ TEAM ROWS ============ */
@@ -289,29 +262,10 @@ input:focus, textarea:focus, select:focus {
 .suggestion.selected { background: linear-gradient(180deg, #a855f7, #6d28d9); border-color: #d8b4fe; }
 
 /* ============ TIMER ============ */
-.timer {
-  text-align: center;
-  font-size: 2.6rem;
-  font-weight: 900;
-  color: #fbbf24;
-  margin: 10px 0;
-  text-shadow: 0 0 20px rgba(251,191,36,0.7);
-  animation: timerBeat 1s ease-in-out infinite;
-}
-@keyframes timerBeat {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-}
-
-.timer.low {
-  color: #ef4444;
-  text-shadow: 0 0 30px rgba(239,68,68,0.9);
-  animation: pulse 0.4s infinite;
-}
-@keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.15); }
-}
+.timer { text-align: center; font-size: 2.6rem; font-weight: 900; color: #fbbf24; margin: 10px 0; text-shadow: 0 0 20px rgba(251,191,36,0.7); animation: timerBeat 1s ease-in-out infinite; }
+@keyframes timerBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+.timer.low { color: #ef4444; text-shadow: 0 0 30px rgba(239,68,68,0.9); animation: pulse 0.4s infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 
 .center { text-align: center; }
 .alert { padding: 12px; border-radius: 10px; background: linear-gradient(180deg, #ef4444, #b91c1c); margin-bottom: 10px; box-shadow: 0 3px 0 #7f1d1d; font-weight: 600; font-size: 0.9rem; }
@@ -342,35 +296,11 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
-.confetti {
-  font-size: 2rem;
-  text-align: center;
-  letter-spacing: 10px;
-  animation: confettiBurst 2.5s ease-out infinite;
-  display: block;
-  margin-bottom: 10px;
-}
+.confetti { font-size: 2rem; text-align: center; letter-spacing: 10px; animation: confettiBurst 2.5s ease-out infinite; display: block; margin-bottom: 10px; }
+@keyframes confettiBurst { 0% { transform: translateY(-20px) scale(0.8); opacity: 0; } 30% { transform: translateY(0) scale(1.1); opacity: 1; } 60% { transform: translateY(-8px) scale(1); opacity: 0.9; } 100% { transform: translateY(20px) scale(0.9); opacity: 0; } }
 
-@keyframes confettiBurst {
-  0%   { transform: translateY(-20px) scale(0.8); opacity: 0; }
-  30%  { transform: translateY(0) scale(1.1); opacity: 1; }
-  60%  { transform: translateY(-8px) scale(1); opacity: 0.9; }
-  100% { transform: translateY(20px) scale(0.9); opacity: 0; }
-}
-
-.streak-badge {
-  text-align: center;
-  font-size: 1rem;
-  font-weight: 900;
-  color: #f97316;
-  text-shadow: 0 0 16px rgba(249, 115, 22, 0.7);
-  margin: 6px 0;
-  animation: streakPulse 0.8s ease-in-out infinite;
-}
-@keyframes streakPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.15); }
-}
+.streak-badge { text-align: center; font-size: 1rem; font-weight: 900; color: #f97316; text-shadow: 0 0 16px rgba(249, 115, 22, 0.7); margin: 6px 0; animation: streakPulse 0.8s ease-in-out infinite; }
+@keyframes streakPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 
 /* ============ HOST GAME SPLIT LAYOUT ============ */
 
@@ -396,16 +326,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 
 .host-header-left { display: flex; align-items: center; gap: 10px; flex: 1; }
 .host-qnum { font-size: 1rem; font-weight: 800; color: #f1f5f9; }
-.host-round {
-  font-size: 0.7rem;
-  padding: 3px 10px;
-  background: rgba(168, 85, 247, 0.3);
-  border-radius: 10px;
-  color: #d8b4fe;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
+.host-round { font-size: 0.7rem; padding: 3px 10px; background: rgba(168, 85, 247, 0.3); border-radius: 10px; color: #d8b4fe; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
 .host-header-center { flex-shrink: 0; }
 .host-header-right { display: flex; gap: 6px; flex: 1; justify-content: flex-end; }
 
@@ -427,30 +348,46 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 .host-question-panel::-webkit-scrollbar-thumb,
 .host-right-panel::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 3px; }
 
-/* ============ DESKTOP / TABLET: GROTER ============ */
+/* ============ DESKTOP: GROTER ============ */
 
 @media (min-width: 769px) {
-  .app { max-width: 1200px; padding: 24px 24px 60px; }
-  .title { font-size: 3rem; }
-  .subtitle { font-size: 1.1rem; }
-  h2 { font-size: 1.5rem; }
-  h3 { font-size: 1.1rem; }
-  .card { padding: 24px; }
-  .btn { padding: 16px 26px; font-size: 1.05rem; }
-  .question { font-size: 1.6rem; }
-  .option { padding: 18px; font-size: 1.15rem; }
-  .team-name { font-size: 1.05rem; }
-  .team-score { font-size: 1.7rem; }
-  .timer { font-size: 3.5rem; }
-  .host-qnum { font-size: 1.2rem; }
-  .host-game-header .timer { font-size: 2.2rem !important; }
-  .host-right-panel { min-width: 320px; max-width: 450px; }
-  .host-question-panel .question { font-size: 1.4rem; }
-  .host-question-panel .option { font-size: 1rem; padding: 14px; }
-  .big-code { font-size: 4rem; }
-  .code-input { font-size: 2.4rem; }
-  .suggestion { padding: 16px; font-size: 1.05rem; }
-  input, textarea, select { padding: 14px; font-size: 1.05rem; }
+  .app { max-width: 1400px; padding: 24px 28px 40px; }
+  .title { font-size: 3.2rem; }
+  .subtitle { font-size: 1.15rem; }
+  h2 { font-size: 1.6rem; }
+  h3 { font-size: 1.2rem; }
+  .card { padding: 28px; }
+  .btn { padding: 18px 28px; font-size: 1.15rem; }
+  .question { font-size: 1.8rem; }
+  .option { padding: 22px; font-size: 1.3rem; }
+  .team-name { font-size: 1.2rem; }
+  .team-score { font-size: 2rem; }
+  .timer { font-size: 4rem; }
+  .big-code { font-size: 4.5rem; }
+  .code-input { font-size: 2.8rem; }
+  .suggestion { padding: 18px; font-size: 1.2rem; }
+  input, textarea, select { padding: 16px; font-size: 1.15rem; }
+
+  /* Host game: groter */
+  .host-game { height: calc(100vh - 30px); max-height: none; gap: 16px; }
+  .host-game-header { padding: 16px 22px; }
+  .host-qnum { font-size: 1.6rem; }
+  .host-round { font-size: 0.95rem; padding: 5px 14px; }
+  .host-game-header .timer { font-size: 3rem !important; }
+  .host-header-right .btn { font-size: 1rem !important; padding: 10px 18px !important; }
+
+  .host-question-panel .question { font-size: 2rem; margin-bottom: 18px; }
+  .host-question-panel .option { font-size: 1.35rem; padding: 22px; margin-bottom: 10px; }
+  .host-question-panel .card { padding: 24px; }
+
+  .host-right-panel { min-width: 420px; max-width: 560px; }
+  .host-right-panel .card { padding: 20px; }
+  .host-right-panel h3 { font-size: 1.1rem; }
+  .host-right-panel .team-row { padding: 12px 14px; }
+
+  /* Snelle antwoord-banner */
+  .host-right-panel .card[style*="linear-gradient(135deg, rgba(251, 191, 36"] p:first-child { font-size: 1rem !important; }
+  .host-right-panel .card[style*="linear-gradient(135deg, rgba(251, 191, 36"] p:last-child { font-size: 1.2rem !important; }
 }
 
 /* ============ TELEFOON ============ */
@@ -484,9 +421,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   input, textarea, select { padding: 10px; font-size: 0.9rem; margin-bottom: 8px; }
 }
 
-/* ============ CONFETTI + VUURWERK EFFECTEN ============ */
+/* ============ CONFETTI + VUURWERK + FLITS ============ */
 
-/* Confetti-explosie container */
 .option.correct::before {
   content: '🎉✨🎊';
   position: absolute;
@@ -496,187 +432,29 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   animation: confettiFly 1.5s ease-out forwards;
   pointer-events: none;
 }
-@keyframes confettiFly {
-  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
-  30% { transform: translate(-30px, -40px) scale(1.2); opacity: 1; }
-  100% { transform: translate(-80px, -80px) scale(0.8); opacity: 0; }
-}
+@keyframes confettiFly { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 30% { transform: translate(-30px, -40px) scale(1.2); opacity: 1; } 100% { transform: translate(-80px, -80px) scale(0.8); opacity: 0; } }
 
-/* Vuurwerk-effect: grote "PERFECT!"-tekst */
-.card.center p:first-child {
-  transition: all 0.3s ease;
-}
+.option.correct::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(circle, rgba(34,197,94,0.4) 0%, transparent 70%); animation: flashGreen 0.5s ease-out; pointer-events: none; }
+@keyframes flashGreen { 0% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Kleur-flits bij goed antwoord */
-.option.correct::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  background: radial-gradient(circle, rgba(34,197,94,0.4) 0%, transparent 70%);
-  animation: flashGreen 0.5s ease-out;
-  pointer-events: none;
-}
-@keyframes flashGreen {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
+.option.wrong::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(circle, rgba(239,68,68,0.4) 0%, transparent 70%); animation: flashRed 0.5s ease-out; pointer-events: none; }
+@keyframes flashRed { 0% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Kleur-flits bij fout antwoord */
-.option.wrong::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 12px;
-  background: radial-gradient(circle, rgba(239,68,68,0.4) 0%, transparent 70%);
-  animation: flashRed 0.5s ease-out;
-  pointer-events: none;
-}
-@keyframes flashRed {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
+@keyframes firework { 0% { transform: scale(0.3); opacity: 0; } 20% { transform: scale(1.5); opacity: 1; } 40% { transform: scale(1) rotate(45deg); opacity: 0.8; } 100% { transform: scale(2.5) rotate(90deg); opacity: 0; } }
+@keyframes bigPulse { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes scorePop { 0% { transform: scale(1); } 50% { transform: scale(1.15); color: #fbbf24; } 100% { transform: scale(1); } }
 
-/* Vuurwerk bij "Iedereen heeft gedrukt!" */
-@keyframes firework {
-  0% { transform: scale(0.3); opacity: 0; }
-  20% { transform: scale(1.5); opacity: 1; }
-  40% { transform: scale(1) rotate(45deg); opacity: 0.8; }
-  100% { transform: scale(2.5) rotate(90deg); opacity: 0; }
-}
+.team-score { animation: scorePop 0.5s ease; }
+.option.selected { animation: selectedGlow 1s ease-in-out infinite; }
+@keyframes selectedGlow { 0%, 100% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.6); } 50% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.9), 0 0 25px rgba(59,130,246,0.6); } }
 
-/* Grote "GOED!"-tekst met pulse */
-@keyframes bigPulse {
-  0% { transform: scale(0.5); opacity: 0; }
-  50% { transform: scale(1.3); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
+.podium-overlay::before { content: '🎆'; position: absolute; top: 10%; left: 10%; font-size: 3rem; animation: firework 2s ease-out infinite; pointer-events: none; }
+.podium-overlay::after { content: '🎇'; position: absolute; top: 20%; right: 10%; font-size: 3rem; animation: firework 2s ease-out 0.5s infinite; pointer-events: none; }
 
-/* Extra animatie voor score-badge bij goed */
-@keyframes scorePop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.15); color: #fbbf24; }
-  100% { transform: scale(1); }
-}
+@keyframes timerGlowRed { 0%, 100% { filter: drop-shadow(0 0 10px rgba(239,68,68,0.8)); } 50% { filter: drop-shadow(0 0 30px rgba(239,68,68,1)); } }
+.timer.low { animation: timerGlowRed 0.5s infinite, pulse 0.4s infinite; }
 
-.team-score {
-  animation: scorePop 0.5s ease;
-}
+.card:has(.option.correct) { box-shadow: 0 10px 30px rgba(34,197,94,0.5), 0 2px 0 rgba(255,255,255,0.06) inset; animation: cardCorrectGlow 0.8s ease-out; }
+@keyframes cardCorrectGlow { 0% { box-shadow: 0 0 0 rgba(34,197,94,0.8), 0 2px 0 rgba(255,255,255,0.06) inset; } 50% { box-shadow: 0 0 60px rgba(34,197,94,0.9), 0 2px 0 rgba(255,255,255,0.06) inset; } 100% { box-shadow: 0 10px 30px rgba(34,197,94,0.3), 0 2px 0 rgba(255,255,255,0.06) inset; } }
 
-/* Extra glow voor actieve optie */
-.option.selected {
-  animation: selectedGlow 1s ease-in-out infinite;
-}
-@keyframes selectedGlow {
-  0%, 100% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.6); }
-  50% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.9), 0 0 25px rgba(59,130,246,0.6); }
-}
-
-/* Vuurwerk-effect op podium-overlay */
-.podium-overlay::before {
-  content: '🎆';
-  position: absolute;
-  top: 10%;
-  left: 10%;
-  font-size: 3rem;
-  animation: firework 2s ease-out infinite;
-  pointer-events: none;
-}
-
-.podium-overlay::after {
-  content: '🎇';
-  position: absolute;
-  top: 20%;
-  right: 10%;
-  font-size: 3rem;
-  animation: firework 2s ease-out 0.5s infinite;
-  pointer-events: none;
-}
-
-/* Extra vuurwerk-cirkels op podium */
-.podium-overlay > .title::before {
-  content: '🎆 🎊 🎇';
-  display: block;
-  font-size: 2.5rem;
-  margin-bottom: 10px;
-  animation: firework 3s ease-out infinite;
-  text-align: center;
-}
-
-/* Kleur-flits op scherm bij goed antwoord */
-@keyframes screenFlashGreen {
-  0% { background-color: rgba(34,197,94,0.15); }
-  100% { background-color: transparent; }
-}
-
-/* Kleur-flits op scherm bij fout antwoord */
-@keyframes screenFlashRed {
-  0% { background-color: rgba(239,68,68,0.15); }
-  100% { background-color: transparent; }
-}
-
-/* Extra glow voor "Joker actief" */
-.card.center[style*="fbbf24"] {
-  animation: jokerGlow 1.5s ease-in-out infinite;
-}
-@keyframes jokerGlow {
-  0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.4); }
-  50% { box-shadow: 0 0 30px rgba(251,191,36,0.9), 0 0 60px rgba(251,191,36,0.5); }
-}
-
-/* Glow-effect op de timer bij laatste seconden */
-.timer.low {
-  animation: timerGlowRed 0.5s infinite, pulse 0.4s infinite;
-}
-@keyframes timerGlowRed {
-  0%, 100% { filter: drop-shadow(0 0 10px rgba(239,68,68,0.8)); }
-  50% { filter: drop-shadow(0 0 30px rgba(239,68,68,1)); }
-}
-
-/* Glow bij correct antwoord op het hele scherm */
-.card:has(.option.correct) {
-  box-shadow: 0 10px 30px rgba(34,197,94,0.5), 0 2px 0 rgba(255,255,255,0.06) inset;
-  animation: cardCorrectGlow 0.8s ease-out;
-}
-@keyframes cardCorrectGlow {
-  0% { box-shadow: 0 0 0 rgba(34,197,94,0.8), 0 2px 0 rgba(255,255,255,0.06) inset; }
-  50% { box-shadow: 0 0 60px rgba(34,197,94,0.9), 0 2px 0 rgba(255,255,255,0.06) inset; }
-  100% { box-shadow: 0 10px 30px rgba(34,197,94,0.3), 0 2px 0 rgba(255,255,255,0.06) inset; }
-}
-
-/* Extra: score-pop bij goed antwoord */
-.card.center p:nth-of-type(2) {
-  animation: bigPulse 0.7s ease;
-}
-
-/* Glow bij 100% goed — "perfect" */
-@keyframes perfectGlow {
-  0% { background: rgba(16,185,129,0.2); }
-  50% { background: rgba(16,185,129,0.6); box-shadow: 0 0 60px rgba(16,185,129,0.8); }
-  100% { background: rgba(16,185,129,0.2); }
-}
-
-/* Extra: "PERFECT"-tekst bij 100% goed */
-.card.center p:contains("Perfect") {
-  animation: perfectPulse 0.8s ease;
-}
-
-/* Glow-effect bij "Joker actief" */
-.card.center[style*="rgba(251, 191, 36"] {
-  box-shadow: 0 0 20px rgba(251, 191, 36, 0.6);
-}
-
-/* Extra: kleine deeltjes op achtergrond */
-@keyframes floatUp {
-  0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
-  10% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { transform: translateY(-100px) rotate(360deg); opacity: 0; }
-}
-
-/* Extra glow bij de titel */
-@keyframes titleShimmer {
-  0%, 100% { filter: drop-shadow(0 4px 18px rgba(236, 72, 153, 0.4)); }
-  50% { filter: drop-shadow(0 4px 30px rgba(236, 72, 153, 0.8)); }
-}
-.title { animation: titleFlow 5s ease infinite, titleShimmer 3s ease-in-out infinite; }
+@keyframes jokerGlow { 0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.4); } 50% { box-shadow: 0 0 30px rgba(251,191,36,0.9), 0 0 60px rgba(251,191,36,0.5); } }
