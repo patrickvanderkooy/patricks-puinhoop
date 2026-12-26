@@ -151,6 +151,7 @@ function PlayerGame({ session, team, onFinish }) {
   const [lastPoints, setLastPoints] = useState(0);
   const [lastSpeedBonus, setLastSpeedBonus] = useState(0);
   const [isCorrectLast, setIsCorrectLast] = useState(false);
+  const [lastUsedJoker, setLastUsedJoker] = useState(false);
 
   const question = questionIndex >= 0 && questionIndex < questions.length ? questions[questionIndex] : null;
   const timerRef = useRef(null);
@@ -181,7 +182,7 @@ function PlayerGame({ session, team, onFinish }) {
 
       if (idx >= 0 && idx !== questionIndex) {
         setQuestionIndex(idx); setSelected(null); setEstimateValue(''); setAnswered(false);
-        setUsedJoker(false); setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false);
+        setUsedJoker(false); setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false); setLastUsedJoker(false);
         questionStartRef.current = Date.now();
         playQuestion();
       }
@@ -240,11 +241,13 @@ function PlayerGame({ session, team, onFinish }) {
     let speedBonusPct = 0;
     let newStreak = isCorrect ? streak + 1 : 0;
     let newJokers = jokers;
+    let usedJokerNow = false;
 
     if (!isCorrect && usedJoker && jokers > 0) {
       points = Math.round(question.points * 1.5);
       isCorrect = true;
       newJokers = jokers - 1;
+      usedJokerNow = true;
     } else if (isCorrect) {
       speedBonusPct = Math.round(speedRatio * 100);
       points = Math.round(basePoints * (1 + speedRatio));
@@ -265,11 +268,11 @@ function PlayerGame({ session, team, onFinish }) {
       const newScore = score + points;
       setScore(newScore); setStreak(newStreak); setJokers(newJokers);
       await supabase.from('teams').update({ score: newScore, streak: newStreak, jokers: newJokers }).eq('id', team.id);
-      setLastPoints(points); setLastSpeedBonus(speedBonusPct); setIsCorrectLast(true);
+      setLastPoints(points); setLastSpeedBonus(speedBonusPct); setIsCorrectLast(true); setLastUsedJoker(usedJokerNow);
     } else {
       playWrong(); setStreak(0);
       await supabase.from('teams').update({ streak: 0 }).eq('id', team.id);
-      setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false);
+      setLastPoints(0); setLastSpeedBonus(0); setIsCorrectLast(false); setLastUsedJoker(false);
     }
   };
 
@@ -408,6 +411,11 @@ function PlayerGame({ session, team, onFinish }) {
           <p style={{ fontSize: '1.1rem', fontWeight: 800 }}>
             {isCorrectLast ? '🎉 Goed!' : '❌ Helaas!'}
           </p>
+          {lastUsedJoker && (
+            <p style={{ color: '#fbbf24', fontWeight: 700, marginTop: 6, fontSize: '0.9rem' }}>
+              🃏 Joker ingezet — +50% punten!
+            </p>
+          )}
           {isCorrectLast && lastPoints > 0 && (
             <p style={{ color: '#fbbf24', fontWeight: 700, marginTop: 6 }}>
               +{lastPoints} punten
