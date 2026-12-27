@@ -1,5 +1,5 @@
 /* ============================================
-   PATRICK'S PUINHOOP — FLASHY + GROTER OP DESKTOP
+   PATRICK'S PUINHOOP — FLASHY EDITIE
    ============================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -70,7 +70,6 @@ body::after {
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ============ TITELS ============ */
 h1 { font-size: 2rem; margin-bottom: 8px; }
 h2 { font-size: 1.3rem; margin-bottom: 10px; letter-spacing: 0.3px; }
 h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform: uppercase; color: #cbd5e1; }
@@ -98,7 +97,6 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
 
 .subtitle { text-align: center; color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; letter-spacing: 1px; }
 
-/* ============ CARDS ============ */
 .card {
   background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.9));
   border-radius: 18px;
@@ -116,7 +114,6 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
   to   { opacity: 1; transform: translateY(0) rotateX(0); }
 }
 
-/* ============ BUTTONS ============ */
 .btn {
   position: relative;
   background: linear-gradient(180deg, #4f8ef7 0%, #3b6fd8 60%, #2c4fa8 100%);
@@ -162,7 +159,6 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
 .btn-ghost { background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.35); box-shadow: 0 3px 0 rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.08) inset; backdrop-filter: blur(6px); }
 .btn-ghost::after { display: none; }
 
-/* ============ INPUTS ============ */
 input, textarea, select {
   width: 100%;
   padding: 12px;
@@ -201,7 +197,6 @@ input:focus, textarea:focus, select:focus {
   50%      { box-shadow: inset 0 6px 20px rgba(0,0,0,0.75), 0 0 70px rgba(251,191,36,0.4); }
 }
 
-/* ============ QUESTION + OPTIONS ============ */
 .question {
   font-size: 1.25rem;
   font-weight: 800;
@@ -235,7 +230,6 @@ input:focus, textarea:focus, select:focus {
 @keyframes wrongShake { 0%,100% { transform: translateX(0); } 15% { transform: translateX(-10px); } 30% { transform: translateX(10px); } 45% { transform: translateX(-8px); } 60% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
 .option:disabled { cursor: default; }
 
-/* ============ TEAM ROWS ============ */
 .team-row {
   display: flex; justify-content: space-between; align-items: center;
   padding: 12px 14px;
@@ -248,7 +242,6 @@ input:focus, textarea:focus, select:focus {
 .team-name { font-weight: 700; font-size: 0.95rem; }
 .team-score { font-size: 1.4rem; font-weight: 900; color: #fbbf24; text-shadow: 0 0 14px rgba(251,191,36,0.6); }
 
-/* ============ SUGGESTIES ============ */
 .suggestion {
   display: block;
   background: linear-gradient(180deg, rgba(51,65,85,0.95), rgba(30,41,59,0.95));
@@ -261,7 +254,6 @@ input:focus, textarea:focus, select:focus {
 .suggestion:hover { transform: translateY(-2px); }
 .suggestion.selected { background: linear-gradient(180deg, #a855f7, #6d28d9); border-color: #d8b4fe; }
 
-/* ============ TIMER ============ */
 .timer { text-align: center; font-size: 2.6rem; font-weight: 900; color: #fbbf24; margin: 10px 0; text-shadow: 0 0 20px rgba(251,191,36,0.7); animation: timerBeat 1s ease-in-out infinite; }
 @keyframes timerBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .timer.low { color: #ef4444; text-shadow: 0 0 30px rgba(239,68,68,0.9); animation: pulse 0.4s infinite; }
@@ -274,7 +266,6 @@ input:focus, textarea:focus, select:focus {
 .card img { border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
 input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; cursor: pointer; }
 
-/* ============ OVERLAYS ============ */
 .podium-overlay {
   position: fixed;
   inset: 0;
@@ -302,54 +293,28 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 .streak-badge { text-align: center; font-size: 1rem; font-weight: 900; color: #f97316; text-shadow: 0 0 16px rgba(249, 115, 22, 0.7); margin: 6px 0; animation: streakPulse 0.8s ease-in-out infinite; }
 @keyframes streakPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 
-/* ============ HOST GAME SPLIT LAYOUT ============ */
-
-.host-game {
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 40px);
-  max-height: 900px;
-  gap: 10px;
-}
-
+/* HOST GAME */
+.host-game { display: flex; flex-direction: column; height: calc(100vh - 40px); max-height: 900px; gap: 10px; }
 .host-game-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px;
   background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
-  border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-  flex-shrink: 0;
+  border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); flex-shrink: 0;
 }
-
 .host-header-left { display: flex; align-items: center; gap: 10px; flex: 1; }
 .host-qnum { font-size: 1rem; font-weight: 800; color: #f1f5f9; }
 .host-round { font-size: 0.7rem; padding: 3px 10px; background: rgba(168, 85, 247, 0.3); border-radius: 10px; color: #d8b4fe; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
 .host-header-center { flex-shrink: 0; }
 .host-header-right { display: flex; gap: 6px; flex: 1; justify-content: flex-end; }
-
-.host-game-body {
-  display: flex;
-  gap: 10px;
-  flex: 1;
-  overflow: hidden;
-  min-height: 0;
-}
-
+.host-game-body { display: flex; gap: 10px; flex: 1; overflow: hidden; min-height: 0; }
 .host-question-panel { flex: 2; display: flex; flex-direction: column; overflow-y: auto; min-width: 0; }
 .host-right-panel { flex: 1; display: flex; flex-direction: column; overflow-y: auto; min-width: 280px; max-width: 400px; }
-.host-question-panel .card,
-.host-right-panel .card { animation: none; }
+.host-question-panel .card, .host-right-panel .card { animation: none; }
+.host-question-panel::-webkit-scrollbar, .host-right-panel::-webkit-scrollbar { width: 6px; }
+.host-question-panel::-webkit-scrollbar-thumb, .host-right-panel::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 3px; }
 
-.host-question-panel::-webkit-scrollbar,
-.host-right-panel::-webkit-scrollbar { width: 6px; }
-.host-question-panel::-webkit-scrollbar-thumb,
-.host-right-panel::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 3px; }
-
-/* ============ DESKTOP: GROTER ============ */
-
+/* DESKTOP */
 @media (min-width: 769px) {
   .app { max-width: 1400px; padding: 24px 28px 40px; }
   .title { font-size: 3.2rem; }
@@ -367,31 +332,22 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   .code-input { font-size: 2.8rem; }
   .suggestion { padding: 18px; font-size: 1.2rem; }
   input, textarea, select { padding: 16px; font-size: 1.15rem; }
-
-  /* Host game: groter */
   .host-game { height: calc(100vh - 30px); max-height: none; gap: 16px; }
   .host-game-header { padding: 16px 22px; }
   .host-qnum { font-size: 1.6rem; }
   .host-round { font-size: 0.95rem; padding: 5px 14px; }
   .host-game-header .timer { font-size: 3rem !important; }
   .host-header-right .btn { font-size: 1rem !important; padding: 10px 18px !important; }
-
   .host-question-panel .question { font-size: 2rem; margin-bottom: 18px; }
   .host-question-panel .option { font-size: 1.35rem; padding: 22px; margin-bottom: 10px; }
   .host-question-panel .card { padding: 24px; }
-
   .host-right-panel { min-width: 420px; max-width: 560px; }
   .host-right-panel .card { padding: 20px; }
   .host-right-panel h3 { font-size: 1.1rem; }
   .host-right-panel .team-row { padding: 12px 14px; }
-
-  /* Snelle antwoord-banner */
-  .host-right-panel .card[style*="linear-gradient(135deg, rgba(251, 191, 36"] p:first-child { font-size: 1rem !important; }
-  .host-right-panel .card[style*="linear-gradient(135deg, rgba(251, 191, 36"] p:last-child { font-size: 1.2rem !important; }
 }
 
-/* ============ TELEFOON ============ */
-
+/* TELEFOON */
 @media (max-width: 768px) {
   .host-game { height: auto; max-height: none; }
   .host-game-body { flex-direction: column; }
@@ -421,17 +377,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   input, textarea, select { padding: 10px; font-size: 0.9rem; margin-bottom: 8px; }
 }
 
-/* ============ CONFETTI + VUURWERK + FLITS ============ */
-
-.option.correct::before {
-  content: '🎉✨🎊';
-  position: absolute;
-  top: -20px;
-  right: -10px;
-  font-size: 2rem;
-  animation: confettiFly 1.5s ease-out forwards;
-  pointer-events: none;
-}
+/* FLASHY EFFECTEN */
+.option.correct::before { content: '🎉✨🎊'; position: absolute; top: -20px; right: -10px; font-size: 2rem; animation: confettiFly 1.5s ease-out forwards; pointer-events: none; }
 @keyframes confettiFly { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 30% { transform: translate(-30px, -40px) scale(1.2); opacity: 1; } 100% { transform: translate(-80px, -80px) scale(0.8); opacity: 0; } }
 
 .option.correct::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(circle, rgba(34,197,94,0.4) 0%, transparent 70%); animation: flashGreen 0.5s ease-out; pointer-events: none; }
@@ -458,3 +405,6 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 @keyframes cardCorrectGlow { 0% { box-shadow: 0 0 0 rgba(34,197,94,0.8), 0 2px 0 rgba(255,255,255,0.06) inset; } 50% { box-shadow: 0 0 60px rgba(34,197,94,0.9), 0 2px 0 rgba(255,255,255,0.06) inset; } 100% { box-shadow: 0 10px 30px rgba(34,197,94,0.3), 0 2px 0 rgba(255,255,255,0.06) inset; } }
 
 @keyframes jokerGlow { 0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.4); } 50% { box-shadow: 0 0 30px rgba(251,191,36,0.9), 0 0 60px rgba(251,191,36,0.5); } }
+
+@keyframes titleShimmer { 0%, 100% { filter: drop-shadow(0 4px 18px rgba(236, 72, 153, 0.4)); } 50% { filter: drop-shadow(0 4px 30px rgba(236, 72, 153, 0.8)); } }
+.title { animation: titleFlow 5s ease infinite, titleShimmer 3s ease-in-out infinite; }
