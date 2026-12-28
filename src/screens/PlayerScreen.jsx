@@ -123,7 +123,6 @@ export default function PlayerScreen({ go }) {
   );
 }
 
-// ⚠️ BUG FIX: wacht tot status 'playing' EN current_question_index >= 0
 function WaitingForStart({ sessionId, onStart }) {
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -149,7 +148,6 @@ function PlayerGame({ session, team, onFinish }) {
   const [streak, setStreak] = useState(team.streak || 0);
   const [jokers, setJokers] = useState(team.jokers ?? 1);
   const [usedJoker, setUsedJoker] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
   const [showMilestone, setShowMilestone] = useState(false);
   const [teams, setTeams] = useState([]);
   const [lastPoints, setLastPoints] = useState(0);
@@ -259,7 +257,6 @@ function PlayerGame({ session, team, onFinish }) {
 
     if (isCorrect && newStreak >= 3) points = Math.round(points * 1.5);
 
-    // Finale-vraag: dubbele punten
     if (question.is_finale) points = Math.round(points * 2);
 
     await supabase.from('answers').insert({
@@ -283,28 +280,6 @@ function PlayerGame({ session, team, onFinish }) {
     }
   };
 
-  if (showIntro) {
-    return (
-      <div className="podium-overlay">
-        <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '1.8rem' }}>De Regels</div>
-        <div className="card">
-          <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.7, color: '#cbd5e1', fontSize: '0.95rem' }}>
-            <li>✅ <strong>Goed</strong> = punten</li>
-            <li>⚡ <strong>Sneller</strong> = meer punten (tot +100%)</li>
-            <li>🔥 <strong>3 op rij</strong> = +50% bonus</li>
-            <li>🃏 <strong>1 Joker</strong> per team</li>
-            <li>🎯 <strong>Schatting</strong> = binnen tolerantie</li>
-            <li>🎰 <strong>Finale</strong> = dubbele punten!</li>
-          </ul>
-        </div>
-        <button className="btn btn-success" onClick={() => setShowIntro(false)}>
-          🚀 Ik ben er klaar voor!
-        </button>
-      </div>
-    );
-  }
-
   if (showMilestone && teams.length > 0 && questionIndex > 0) {
     const sorted = [...teams].sort((a, b) => b.score - a.score);
     return (
@@ -314,15 +289,16 @@ function PlayerGame({ session, team, onFinish }) {
         <div className="card">
           {sorted.map((t, i) => (
             <div key={t.id} className="team-row" style={{
-              background: t.id === team.id ? 'linear-gradient(135deg, #a855f7, #6d28d9)' : undefined,
+              background: t.id === team.id ? 'linear-gradient(135deg, #a855f7, #6d28d9)' : i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : undefined,
               animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
               padding: '10px 14px',
+              color: i === 0 ? '#0f172a' : undefined,
             }}>
               <span className="team-name">
                 {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
                 {t.id === team.id && ' (jij!)'}
               </span>
-              <span className="team-score">{t.score}</span>
+              <span className="team-score" style={{ color: i === 0 ? '#0f172a' : undefined }}>{t.score}</span>
             </div>
           ))}
         </div>
