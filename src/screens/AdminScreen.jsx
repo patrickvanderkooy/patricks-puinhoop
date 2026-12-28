@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
-import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause } from '../sounds';
+import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause, playDrumroll } from '../sounds';
 
 export default function AdminScreen({ go }) {
   const [mode, setMode] = useState('menu');
@@ -141,6 +141,7 @@ function EditQuizScreen({ quiz, onBack }) {
                   {q.points} pts · {q.time_limit_sec}s · {q.question_type}
                   {q.image_url && ' · 📸'}{q.audio_url && ' · 🎵'}{q.explanation && ' · 💡'}{q.spotify_track_id && ' · 🎧'}
                   {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
+                  {q.is_finale && ' · 🎰 FINALE'}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -544,6 +545,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [showMilestone, setShowMilestone] = useState(false);
   const [showRoundStatus, setShowRoundStatus] = useState(false);
   const [roundJustFinished, setRoundJustFinished] = useState(null);
+  const [showPause, setShowPause] = useState(false);
   const [showRules, setShowRules] = useState(true);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -551,6 +553,8 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
   const [showSpotifyPlayer, setShowSpotifyPlayer] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
+  const [dethronedTeam, setDethronedTeam] = useState(null);
+  const [previousLeader, setPreviousLeader] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -562,6 +566,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       }
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(ts || []);
+      if (ts && ts.length > 0) setPreviousLeader(ts[0].id);
     })();
   }, [sessionId]);
 
@@ -586,6 +591,17 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     const interval = setInterval(async () => {
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(ts || []);
+
+      // Check voor leider-wissel
+      if (ts && ts.length > 0 && previousLeader && ts[0].id !== previousLeader) {
+        const oldLeader = ts.find(t => t.id === previousLeader);
+        if (oldLeader) {
+          setDethronedTeam(oldLeader.name);
+          setTimeout(() => setDethronedTeam(null), 5000);
+        }
+        setPreviousLeader(ts[0].id);
+      }
+
       const { data: ans } = await supabase.from('answers').select('*').eq('session_id', sessionId).eq('question_id', question.id);
       setAnswers(ans || []);
 
@@ -604,7 +620,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
+  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed, previousLeader]);
 
   const nextQuestion = async () => {
     setTimerRunning(false);
@@ -623,6 +639,15 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     const nextRound = allQuestions[next].round_number;
 
     if (currentRound && nextRound && nextRound !== currentRound) {
+      // Pauze na ronde 3
+      if (currentRound === 3) {
+        setRoundJustFinished(currentRound);
+        setShowPause(true);
+        await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
+        setCurrentIndex(next);
+        setQuestion(allQuestions[next]);
+        return;
+      }
       setRoundJustFinished(currentRound);
       setShowRoundStatus(true);
       await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
@@ -654,7 +679,9 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             <li>🔥 <strong>3 op rij goed</strong> = +50% bonus</li>
             <li>🃏 <strong>1 Joker</strong> per team</li>
             <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie</li>
-            <li>🏆 <strong>Tussenstand</strong> na elke ronde</li>
+            <li>🎰 <strong>Finale</strong> = dubbele punten!</li>
+            <li>👑 <strong>Leider-kroon</strong> = gouden rand</li>
+            <li>💀 <strong>Laatste team</strong> = rode rand</li>
           </ul>
         </div>
         <div className="card center">
@@ -662,6 +689,46 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             🚀 Start de quiz
           </button>
         </div>
+      </div>
+    );
+  }
+
+  // Pauze-scherm na ronde 3
+  if (showPause) {
+    const sorted = [...teams].sort((a, b) => b.score - a.score);
+    return (
+      <div className="podium-overlay" style={{ background: 'rgba(5, 8, 22, 0.97)' }}>
+        <div className="confetti">☕✨🎉</div>
+        <div className="title" style={{ fontSize: '2.5rem' }}>☕ PAUZE</div>
+        <div className="card center" style={{ padding: 20 }}>
+          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700, marginBottom: 8 }}>
+            Even ademhalen!
+          </p>
+          <p style={{ fontSize: '0.95rem', color: '#cbd5e1' }}>
+            Ronde 3 is klaar. Pak een drankje, strek je benen.
+            <br />
+            De quiz gaat verder met <strong>ronde 4 — Muziek</strong>.
+          </p>
+        </div>
+        <div className="card">
+          <h3 style={{ fontSize: '1rem', marginBottom: 10 }}>🏆 Tussenstand</h3>
+          {sorted.map((t, i) => (
+            <div key={t.id} className="team-row"
+              style={{
+                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === 1 ? 'linear-gradient(135deg, #cbd5e1, #94a3b8)' : i === 2 ? 'linear-gradient(135deg, #d97706, #b45309)' : undefined,
+                color: i < 3 ? '#0f172a' : undefined,
+                padding: '12px 14px',
+              }}>
+              <span className="team-name">
+                {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
+              </span>
+              <span className="team-score" style={{ color: i < 3 ? '#0f172a' : '#fbbf24' }}>{t.score}</span>
+            </div>
+          ))}
+        </div>
+        <button className="btn btn-success" onClick={() => setShowPause(false)}>
+          ➡️ Start ronde 4 — Muziek!
+        </button>
       </div>
     );
   }
@@ -687,7 +754,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                 fontSize: '1.05rem', padding: '14px 16px',
               }}>
               <span className="team-name" style={{ fontSize: '1.05rem' }}>
-                {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
+                {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
               </span>
               <span className="team-score" style={{ color: i < 3 ? '#0f172a' : '#fbbf24', fontSize: '1.5rem' }}>{t.score}</span>
             </div>
@@ -709,12 +776,14 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
           {teams.map((t, i) => (
             <div key={t.id} className="team-row"
               style={{
-                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : undefined,
+                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === teams.length - 1 && teams.length > 1 ? 'linear-gradient(135deg, #7f1d1d, #991b1b)' : undefined,
                 animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
-                color: i === 0 ? '#0f172a' : undefined,
+                color: i === 0 || i === teams.length - 1 ? '#f1f5f9' : undefined,
               }}>
-              <span className="team-name">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}</span>
-              <span className="team-score" style={{ color: i === 0 ? '#0f172a' : undefined }}>{t.score}</span>
+              <span className="team-name">
+                {i === 0 ? '👑' : i === teams.length - 1 && teams.length > 1 ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
+              </span>
+              <span className="team-score" style={{ color: i === 0 || i === teams.length - 1 ? '#f1f5f9' : '#fbbf24' }}>{t.score}</span>
             </div>
           ))}
         </div>
@@ -733,12 +802,22 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     ? answers.reduce((prev, curr) => (curr.response_ms < prev.response_ms ? curr : prev))
     : null;
 
+  // Thema-kleur per ronde
+  const roundColors = {
+    1: { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.5)', emoji: '👨‍👩‍👧' },
+    2: { bg: 'rgba(34, 197, 94, 0.15)', border: 'rgba(34, 197, 94, 0.5)', emoji: '🌿' },
+    3: { bg: 'rgba(249, 115, 22, 0.15)', border: 'rgba(249, 115, 22, 0.5)', emoji: '🤪' },
+    4: { bg: 'rgba(168, 85, 247, 0.15)', border: 'rgba(168, 85, 247, 0.5)', emoji: '🎵' },
+    5: { bg: 'rgba(236, 72, 153, 0.15)', border: 'rgba(236, 72, 153, 0.5)', emoji: '📸' },
+  };
+  const roundColor = roundColors[question.round_number] || roundColors[1];
+
   return (
     <div className="host-game">
-      <div className="host-game-header">
+      <div className="host-game-header" style={{ background: `linear-gradient(145deg, ${roundColor.bg}, rgba(15, 23, 42, 0.95))`, borderColor: roundColor.border }}>
         <div className="host-header-left">
           <span className="host-qnum">Vraag {currentIndex + 1} / {totalQuestions}</span>
-          {question.round_name && <span className="host-round">{question.round_name}</span>}
+          {question.round_name && <span className="host-round" style={{ background: roundColor.border }}>{roundColor.emoji} {question.round_name}</span>}
         </div>
         <div className="host-header-center">
           <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`} style={{ fontSize: '1.8rem', margin: 0 }}>{timeLeft}s</div>
@@ -751,9 +830,25 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         </div>
       </div>
 
+      {dethronedTeam && (
+        <div style={{
+          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+          background: 'linear-gradient(135deg, #dc2626, #ef4444)',
+          padding: '20px 40px', borderRadius: 20,
+          fontSize: '1.5rem', fontWeight: 900, color: 'white',
+          zIndex: 1000, boxShadow: '0 0 60px rgba(220, 38, 38, 0.9)',
+          animation: 'bigPulse 0.8s ease',
+        }}>
+          ⚡ NIEUWE LEIDER! ⚡
+          <div style={{ fontSize: '0.9rem', marginTop: 8, fontWeight: 400 }}>
+            {dethronedTeam} is onttroond!
+          </div>
+        </div>
+      )}
+
       <div className="host-game-body">
         <div className="host-question-panel">
-          <div className="card" style={{ marginBottom: 8 }}>
+          <div className="card" style={{ marginBottom: 8, borderColor: roundColor.border }}>
             {question.image_url && (
               <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 8 }}>
                 <img src={question.image_url} alt="vraag"
@@ -900,16 +995,24 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
 
           <div className="card" style={{ padding: 14 }}>
             <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>🏆 Scorebord</h3>
-            {teams.map((t, i) => (
-              <div key={t.id} className="team-row" style={{ padding: '8px 10px', marginBottom: 4 }}>
-                <span className="team-name" style={{ fontSize: '0.85rem' }}>
-                  {i + 1}. {t.emoji} {t.name}
-                  {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
-                  {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
-                </span>
-                <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
-              </div>
-            ))}
+            {teams.map((t, i) => {
+              const isLeader = i === 0;
+              const isLast = i === teams.length - 1 && teams.length > 1;
+              return (
+                <div key={t.id} className="team-row" style={{
+                  padding: '8px 10px', marginBottom: 4,
+                  background: isLeader ? 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.15))' : isLast ? 'linear-gradient(135deg, rgba(127, 29, 29, 0.4), rgba(153, 27, 27, 0.2))' : undefined,
+                  border: isLeader ? '1px solid #fbbf24' : isLast ? '1px solid #7f1d1d' : undefined,
+                }}>
+                  <span className="team-name" style={{ fontSize: '0.85rem' }}>
+                    {isLeader ? '👑' : isLast ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
+                    {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
+                    {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
+                  </span>
+                  <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -917,34 +1020,93 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   );
 }
 
+// Podium met drumroll + onthulling
 function Podium({ sessionId }) {
   const [teams, setTeams] = useState([]);
+  const [revealIndex, setRevealIndex] = useState(-1);
+  const [showWinner, setShowWinner] = useState(false);
+
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(data || []);
-      if (data && data.length > 0) setTimeout(() => playWin(), 300);
     })();
   }, [sessionId]);
+
+  useEffect(() => {
+    if (teams.length === 0) return;
+    // Start drumroll
+    playDrumroll();
+    // Onthul teams van laatste naar eerste
+    const total = teams.length;
+    let current = total - 1;
+    const interval = setInterval(() => {
+      if (current >= 0) {
+        setRevealIndex(current);
+        current--;
+      } else {
+        clearInterval(interval);
+        setShowWinner(true);
+        playWin();
+        setTimeout(() => playApplause(), 500);
+      }
+    }, 1200);
+    return () => clearInterval(interval);
+  }, [teams]);
+
   if (teams.length === 0) return <p>Geen teams...</p>;
-  const first = teams[0], second = teams[1], third = teams[2];
-  const box = (team, h, bg, medal, fs) => team ? (
-    <div style={{ textAlign: 'center', background: bg, padding: 12, borderRadius: '12px 12px 0 0', height: h, minWidth: 100, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-      <div style={{ fontSize: fs }}>{team.emoji}</div>
-      <div style={{ fontWeight: 700, color: '#0f172a' }}>{team.name}</div>
-      <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#0f172a' }}>{team.score}</div>
-      <div style={{ fontSize: '1.2rem' }}>{medal}</div>
-    </div>
-  ) : null;
+
   return (
     <div>
       <div className="confetti">🎉✨🎊</div>
       <h2 style={{ textAlign: 'center', marginBottom: 20 }}>🏆 Einduitslag</h2>
+
+      {!showWinner && (
+        <div className="card center" style={{ padding: 30 }}>
+          <p style={{ fontSize: '2rem', marginBottom: 10 }}>🥁</p>
+          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700 }}>
+            {revealIndex >= 0 ? 'Tromgeroffel...' : 'De uitslag komt eraan...'}
+          </p>
+        </div>
+      )}
+
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 12, height: 280 }}>
-        {box(second, 180, '#94a3b8', '🥈', '2rem')}
-        {box(first, 240, '#fbbf24', '🥇', '2.5rem')}
-        {box(third, 140, '#d97706', '🥉', '1.8rem')}
+        {teams.map((t, i) => {
+          if (i > revealIndex && !showWinner) return null;
+          const isFirst = i === 0;
+          const isSecond = i === 1;
+          const isThird = i === 2;
+          const height = isFirst ? 240 : isSecond ? 180 : isThird ? 140 : 100;
+          const bg = isFirst ? '#fbbf24' : isSecond ? '#94a3b8' : isThird ? '#d97706' : '#475569';
+          const medal = isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : '';
+          return (
+            <div key={t.id} style={{
+              textAlign: 'center', background: bg, padding: 12,
+              borderRadius: '12px 12px 0 0', height, minWidth: 100,
+              display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
+              animation: 'podiumSlide 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)',
+              boxShadow: isFirst ? '0 0 40px rgba(251, 191, 36, 0.8)' : undefined,
+            }}>
+              <div style={{ fontSize: isFirst ? '3rem' : '2rem' }}>{t.emoji}</div>
+              <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{t.name}</div>
+              <div style={{ fontSize: isFirst ? '1.8rem' : '1.4rem', fontWeight: 900, color: '#0f172a' }}>{t.score}</div>
+              <div style={{ fontSize: isFirst ? '2rem' : '1.2rem' }}>{medal}</div>
+            </div>
+          );
+        })}
       </div>
+
+      {showWinner && teams[0] && (
+        <div className="card center" style={{ marginTop: 20, background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2))', border: '1px solid #fbbf24' }}>
+          <p style={{ fontSize: '1.5rem', marginBottom: 8 }}>🎉 GEFELICITEERD! 🎉</p>
+          <p style={{ fontSize: '1.3rem', fontWeight: 800 }}>
+            👑 {teams[0].emoji} {teams[0].name} wint!
+          </p>
+          <p style={{ fontSize: '1.1rem', color: '#fbbf24', marginTop: 8 }}>
+            Score: {teams[0].score} punten
+          </p>
+        </div>
+      )}
     </div>
   );
 }

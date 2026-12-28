@@ -123,12 +123,16 @@ export default function PlayerScreen({ go }) {
   );
 }
 
+// ⚠️ BUG FIX: wacht tot status 'playing' EN current_question_index >= 0
 function WaitingForStart({ sessionId, onStart }) {
   useEffect(() => {
     const interval = setInterval(async () => {
-      const { data } = await supabase.from('sessions').select('status').eq('id', sessionId).single();
-      if (data && data.status === 'playing') { clearInterval(interval); onStart(); }
-    }, 1000);
+      const { data } = await supabase.from('sessions').select('status, current_question_index').eq('id', sessionId).single();
+      if (data && data.status === 'playing' && data.current_question_index >= 0) {
+        clearInterval(interval);
+        onStart();
+      }
+    }, 800);
     return () => clearInterval(interval);
   }, [sessionId]);
   return null;
@@ -255,6 +259,9 @@ function PlayerGame({ session, team, onFinish }) {
 
     if (isCorrect && newStreak >= 3) points = Math.round(points * 1.5);
 
+    // Finale-vraag: dubbele punten
+    if (question.is_finale) points = Math.round(points * 2);
+
     await supabase.from('answers').insert({
       session_id: session.id, team_id: team.id, question_id: question.id,
       answer_index: answerData, is_correct: isCorrect,
@@ -288,6 +295,7 @@ function PlayerGame({ session, team, onFinish }) {
             <li>🔥 <strong>3 op rij</strong> = +50% bonus</li>
             <li>🃏 <strong>1 Joker</strong> per team</li>
             <li>🎯 <strong>Schatting</strong> = binnen tolerantie</li>
+            <li>🎰 <strong>Finale</strong> = dubbele punten!</li>
           </ul>
         </div>
         <button className="btn btn-success" onClick={() => setShowIntro(false)}>
@@ -305,14 +313,13 @@ function PlayerGame({ session, team, onFinish }) {
         <div className="title" style={{ fontSize: '1.8rem' }}>🏆 Tussenstand</div>
         <div className="card">
           {sorted.map((t, i) => (
-            <div key={t.id} className="team-row"
-              style={{
-                background: t.id === team.id ? 'linear-gradient(135deg, #a855f7, #6d28d9)' : undefined,
-                animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
-                padding: '10px 14px',
-              }}>
+            <div key={t.id} className="team-row" style={{
+              background: t.id === team.id ? 'linear-gradient(135deg, #a855f7, #6d28d9)' : undefined,
+              animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
+              padding: '10px 14px',
+            }}>
               <span className="team-name">
-                {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
+                {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
                 {t.id === team.id && ' (jij!)'}
               </span>
               <span className="team-score">{t.score}</span>
@@ -336,6 +343,17 @@ function PlayerGame({ session, team, onFinish }) {
 
   return (
     <div>
+      {question.is_finale && (
+        <div style={{
+          background: 'linear-gradient(135deg, #dc2626, #ef4444)',
+          borderRadius: 12, padding: '8px 16px', marginBottom: 10,
+          textAlign: 'center', fontWeight: 900, fontSize: '1.1rem',
+          animation: 'pulse 1s infinite',
+          boxShadow: '0 0 30px rgba(220, 38, 38, 0.7)',
+        }}>
+          🎰 FINALE — DUBBELE PUNTEN! 🎰
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <div className="title" style={{ fontSize: '1.2rem', margin: 0 }}>Vraag {questionIndex + 1}</div>
         {streak >= 2 && <div className="streak-badge" style={{ margin: 0, fontSize: '0.95rem' }}>🔥 {streak}</div>}
@@ -362,9 +380,6 @@ function PlayerGame({ session, team, onFinish }) {
             <p style={{ fontSize: '1.2rem', marginBottom: 4 }}>🎵</p>
             <p style={{ fontSize: '0.85rem', color: '#cbd5e1', fontWeight: 700 }}>
               Luister naar de host
-            </p>
-            <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: 4 }}>
-              Het nummer wordt afgespeeld via de speakers
             </p>
           </div>
         )}
@@ -430,6 +445,7 @@ function PlayerGame({ session, team, onFinish }) {
             <p style={{ color: '#fbbf24', fontWeight: 700, marginTop: 6 }}>
               +{lastPoints} punten
               {lastSpeedBonus > 0 && <span style={{ color: '#34d399', marginLeft: 6 }}>⚡ +{lastSpeedBonus}% snelheid</span>}
+              {question.is_finale && <span style={{ color: '#ef4444', marginLeft: 6 }}>🎰 x2</span>}
             </p>
           )}
           {question.question_type === 'estimate' && (
