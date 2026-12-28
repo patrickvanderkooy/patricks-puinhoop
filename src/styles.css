@@ -1,5 +1,5 @@
 /* ============================================
-   PATRICK'S PUINHOOP — FLASHY + SPEKTAKEL EDITIE
+   PATRICK'S PUINHOOP — FLASHY + SPEKTAKEL
    ============================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -72,7 +72,7 @@ body::after {
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ============ TITELS ============ */
+/* TITELS */
 h1 { font-size: 2rem; margin-bottom: 8px; }
 h2 { font-size: 1.3rem; margin-bottom: 10px; letter-spacing: 0.3px; }
 h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform: uppercase; color: #cbd5e1; }
@@ -105,7 +105,7 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
 
 .subtitle { text-align: center; color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; letter-spacing: 1px; }
 
-/* ============ CARDS ============ */
+/* CARDS */
 .card {
   background: linear-gradient(145deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.9));
   border-radius: 18px;
@@ -123,7 +123,7 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
   to   { opacity: 1; transform: translateY(0) rotateX(0); }
 }
 
-/* ============ BUTTONS ============ */
+/* BUTTONS */
 .btn {
   position: relative;
   background: linear-gradient(180deg, #4f8ef7 0%, #3b6fd8 60%, #2c4fa8 100%);
@@ -169,7 +169,7 @@ h3 { font-size: 1rem; margin-bottom: 8px; letter-spacing: 0.4px; text-transform:
 .btn-ghost { background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.35); box-shadow: 0 3px 0 rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.08) inset; backdrop-filter: blur(6px); }
 .btn-ghost::after { display: none; }
 
-/* ============ INPUTS ============ */
+/* INPUTS */
 input, textarea, select {
   width: 100%;
   padding: 12px;
@@ -208,7 +208,7 @@ input:focus, textarea:focus, select:focus {
   50%      { box-shadow: inset 0 6px 20px rgba(0,0,0,0.75), 0 0 70px rgba(251,191,36,0.4); }
 }
 
-/* ============ QUESTION + OPTIONS ============ */
+/* QUESTION + OPTIONS */
 .question {
   font-size: 1.25rem;
   font-weight: 800;
@@ -241,10 +241,9 @@ input:focus, textarea:focus, select:focus {
 .option.wrong { background: linear-gradient(180deg, #ef4444, #b91c1c); border-color: #fca5a5; box-shadow: 0 4px 0 #7f1d1d, 0 0 0 2px rgba(252,165,165,0.7); animation: wrongShake 0.5s ease; }
 @keyframes wrongShake { 0%,100% { transform: translateX(0); } 15% { transform: translateX(-10px); } 30% { transform: translateX(10px); } 45% { transform: translateX(-8px); } 60% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
 .option:disabled { cursor: default; }
-
 @keyframes selectedGlow { 0%, 100% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.6); } 50% { box-shadow: 0 4px 0 #1e3a8a, 0 0 0 2px rgba(147,197,253,0.9), 0 0 25px rgba(59,130,246,0.6); } }
 
-/* Confetti + kleur-flits */
+/* Confetti + flits */
 .option.correct::before { content: '🎉✨🎊'; position: absolute; top: -20px; right: -10px; font-size: 2rem; animation: confettiFly 1.5s ease-out forwards; pointer-events: none; }
 @keyframes confettiFly { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 30% { transform: translate(-30px, -40px) scale(1.2); opacity: 1; } 100% { transform: translate(-80px, -80px) scale(0.8); opacity: 0; } }
 .option.correct::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(circle, rgba(34,197,94,0.4) 0%, transparent 70%); animation: flashGreen 0.5s ease-out; pointer-events: none; }
@@ -252,7 +251,7 @@ input:focus, textarea:focus, select:focus {
 .option.wrong::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(circle, rgba(239,68,68,0.4) 0%, transparent 70%); animation: flashRed 0.5s ease-out; pointer-events: none; }
 @keyframes flashRed { 0% { opacity: 1; } 100% { opacity: 0; } }
 
-/* ============ TEAM ROWS ============ */
+/* TEAM ROWS */
 .team-row {
   display: flex; justify-content: space-between; align-items: center;
   padding: 12px 14px;
@@ -264,10 +263,9 @@ input:focus, textarea:focus, select:focus {
 }
 .team-name { font-weight: 700; font-size: 0.95rem; }
 .team-score { font-size: 1.4rem; font-weight: 900; color: #fbbf24; text-shadow: 0 0 14px rgba(251,191,36,0.6); animation: scorePop 0.5s ease; }
-
 @keyframes scorePop { 0% { transform: scale(1); } 50% { transform: scale(1.15); color: #fbbf24; } 100% { transform: scale(1); } }
 
-/* ============ SUGGESTIES ============ */
+/* SUGGESTIES */
 .suggestion {
   display: block;
   background: linear-gradient(180deg, rgba(51,65,85,0.95), rgba(30,41,59,0.95));
@@ -280,7 +278,7 @@ input:focus, textarea:focus, select:focus {
 .suggestion:hover { transform: translateY(-2px); }
 .suggestion.selected { background: linear-gradient(180deg, #a855f7, #6d28d9); border-color: #d8b4fe; }
 
-/* ============ TIMER ============ */
+/* TIMER */
 .timer { text-align: center; font-size: 2.6rem; font-weight: 900; color: #fbbf24; margin: 10px 0; text-shadow: 0 0 20px rgba(251,191,36,0.7); animation: timerBeat 1s ease-in-out infinite; }
 @keyframes timerBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 .timer.low { color: #ef4444; text-shadow: 0 0 30px rgba(239,68,68,0.9); animation: timerGlowRed 0.5s infinite, pulse 0.4s infinite; }
@@ -294,7 +292,7 @@ input:focus, textarea:focus, select:focus {
 .card img { border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); }
 input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; cursor: pointer; }
 
-/* ============ OVERLAYS ============ */
+/* OVERLAYS */
 .podium-overlay {
   position: fixed;
   inset: 0;
@@ -322,13 +320,12 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 .streak-badge { text-align: center; font-size: 1rem; font-weight: 900; color: #f97316; text-shadow: 0 0 16px rgba(249, 115, 22, 0.7); margin: 6px 0; animation: streakPulse 0.8s ease-in-out infinite; }
 @keyframes streakPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 
-/* Vuurwerk op podium */
 .podium-overlay::before { content: '🎆'; position: absolute; top: 10%; left: 10%; font-size: 3rem; animation: firework 2s ease-out infinite; pointer-events: none; }
 .podium-overlay::after { content: '🎇'; position: absolute; top: 20%; right: 10%; font-size: 3rem; animation: firework 2s ease-out 0.5s infinite; pointer-events: none; }
 @keyframes firework { 0% { transform: scale(0.3); opacity: 0; } 20% { transform: scale(1.5); opacity: 1; } 40% { transform: scale(1) rotate(45deg); opacity: 0.8; } 100% { transform: scale(2.5) rotate(90deg); opacity: 0; } }
 @keyframes bigPulse { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.3); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 
-/* ============ HOST GAME SPLIT LAYOUT ============ */
+/* HOST GAME */
 .host-game { display: flex; flex-direction: column; height: calc(100vh - 40px); max-height: 900px; gap: 10px; }
 .host-game-header {
   display: flex; justify-content: space-between; align-items: center;
@@ -350,7 +347,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
 .host-question-panel::-webkit-scrollbar, .host-right-panel::-webkit-scrollbar { width: 6px; }
 .host-question-panel::-webkit-scrollbar-thumb, .host-right-panel::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 3px; }
 
-/* ============ DESKTOP ============ */
+/* DESKTOP */
 @media (min-width: 769px) {
   .app { max-width: 1400px; padding: 24px 28px 40px; }
   .title { font-size: 3.2rem; }
@@ -383,7 +380,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   .host-right-panel .team-row { padding: 12px 14px; }
 }
 
-/* ============ TELEFOON ============ */
+/* TELEFOON */
 @media (max-width: 768px) {
   .host-game { height: auto; max-height: none; }
   .host-game-body { flex-direction: column; }
@@ -413,53 +410,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: #a855f7; curso
   input, textarea, select { padding: 10px; font-size: 0.9rem; margin-bottom: 8px; }
 }
 
-/* ============ EXTRA ANIMATIES ============ */
-
-/* Finale-vraag rode gloed */
-@keyframes finaleGlow {
-  0%, 100% { box-shadow: 0 0 20px rgba(220, 38, 38, 0.6); }
-  50% { box-shadow: 0 0 50px rgba(220, 38, 38, 1); }
-}
-
-/* Pauze-scherm */
-@keyframes pauseFade {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Card glow bij correct */
+/* EXTRA ANIMATIES */
 .card:has(.option.correct) { box-shadow: 0 10px 30px rgba(34,197,94,0.5), 0 2px 0 rgba(255,255,255,0.06) inset; animation: cardCorrectGlow 0.8s ease-out; }
 @keyframes cardCorrectGlow { 0% { box-shadow: 0 0 0 rgba(34,197,94,0.8), 0 2px 0 rgba(255,255,255,0.06) inset; } 50% { box-shadow: 0 0 60px rgba(34,197,94,0.9), 0 2px 0 rgba(255,255,255,0.06) inset; } 100% { box-shadow: 0 10px 30px rgba(34,197,94,0.3), 0 2px 0 rgba(255,255,255,0.06) inset; } }
 
-/* Joker glow */
-.card.center[style*="251, 191, 36"] {
-  animation: jokerGlow 1.5s ease-in-out infinite;
-}
-@keyframes jokerGlow {
-  0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.4); }
-  50% { box-shadow: 0 0 30px rgba(251,191,36,0.9), 0 0 60px rgba(251,191,36,0.5); }
-}
-
-/* Leider-kroon animatie */
-@keyframes crownFloat {
-  0%, 100% { transform: translateY(0) rotate(-5deg); }
-  50% { transform: translateY(-5px) rotate(5deg); }
-}
-
-/* Pauze icoon pulse */
-@keyframes pausePulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.1); opacity: 0.8; }
-}
-
-/* Ronde-kleur header transitie */
-.host-game-header {
-  transition: background 0.5s ease, border-color 0.5s ease;
-}
-
-/* Dethroned overlay animatie */
-@keyframes dethroneFlash {
-  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
-  50% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-}
+@keyframes jokerGlow { 0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.4); } 50% { box-shadow: 0 0 30px rgba(251,191,36,0.9), 0 0 60px rgba(251,191,36,0.5); } }

@@ -49,5 +49,5 @@ export function playAllDone() { tone(523.25, 0.15, 'triangle', 0.4, 0); tone(659
 export function playCountdown(num) { const freq = num === 3 ? 440 : num === 2 ? 550 : num === 1 ? 660 : 880; tone(freq, 0.25, 'square', 0.4, 0); }
 export function playApplause() { for (let i = 0; i < 15; i++) { tone(800 + Math.random() * 400, 0.05, 'square', 0.15, i * 0.08); } }
 export function playStreak() { tone(659.25, 0.15, 'triangle', 0.4, 0); tone(783.99, 0.15, 'triangle', 0.45, 0.1); tone(1046.5, 0.25, 'triangle', 0.5, 0.2); tone(1318.5, 0.3, 'triangle', 0.45, 0.3); }
-export function playDrumroll() { for (let i = 0; i < 20; i++) { tone(100 + Math.random() * 50, 0.05, 'square', 0.2, i * 0.05); } }
+export function playDrumroll() { for (let i = 0; i < 30; i++) { tone(100 + Math.random() * 50, 0.05, 'square', 0.2, i * 0.05); } }
 export function playPerfect() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 0.2, 'triangle', 0.45, i * 0.1)); }

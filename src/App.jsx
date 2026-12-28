@@ -4,7 +4,7 @@ import AdminScreen from './screens/AdminScreen';
 import PlayerScreen from './screens/PlayerScreen';
 import { playClick, setMuted } from './sounds';
 
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 
 export default function App() {
   const [screen, setScreen] = useState('home');
@@ -44,49 +44,36 @@ export default function App() {
   return (
     <div className="app">
       <div style={{
-        position: 'fixed',
-        bottom: 14,
-        right: 14,
-        zIndex: 1000,
+        position: 'fixed', bottom: 14, right: 14, zIndex: 1000,
         background: 'rgba(30, 41, 59, 0.85)',
         border: '1px solid rgba(148, 163, 184, 0.3)',
-        borderRadius: 8,
-        padding: '4px 10px',
-        fontSize: '0.75rem',
-        fontWeight: 700,
-        color: '#94a3b8',
-        letterSpacing: '0.5px',
+        borderRadius: 8, padding: '4px 10px',
+        fontSize: '0.75rem', fontWeight: 700,
+        color: '#94a3b8', letterSpacing: '0.5px',
         pointerEvents: 'none',
       }}>
         v{APP_VERSION}
       </div>
 
-      <button
-        onClick={toggleMute}
-        style={{
-          position: 'fixed', top: 14, right: 14, zIndex: 1000,
-          width: 46, height: 46, borderRadius: '50%',
-          background: 'rgba(30,41,59,0.9)',
-          border: '1px solid rgba(148,163,184,0.35)',
-          color: '#f1f5f9', fontSize: '1.2rem', cursor: 'pointer',
-          boxShadow: '0 4px 0 rgba(0,0,0,0.4), 0 6px 14px rgba(0,0,0,0.4)',
-        }}
-        title={muted ? 'Geluid aan' : 'Geluid uit'}
-      >
+      <button onClick={toggleMute} style={{
+        position: 'fixed', top: 14, right: 14, zIndex: 1000,
+        width: 46, height: 46, borderRadius: '50%',
+        background: 'rgba(30,41,59,0.9)',
+        border: '1px solid rgba(148,163,184,0.35)',
+        color: '#f1f5f9', fontSize: '1.2rem', cursor: 'pointer',
+        boxShadow: '0 4px 0 rgba(0,0,0,0.4), 0 6px 14px rgba(0,0,0,0.4)',
+      }} title={muted ? 'Geluid aan' : 'Geluid uit'}>
         {muted ? '🔇' : '🔊'}
       </button>
 
       {!audioUnlocked && screen === 'home' && (
-        <div
-          onClick={unlockAudio}
-          style={{
-            position: 'fixed', bottom: 60, left: '50%', transform: 'translateX(-50%)',
-            background: 'rgba(168, 85, 247, 0.95)', color: 'white',
-            padding: '10px 20px', borderRadius: 20, fontWeight: 700, fontSize: '0.9rem',
-            cursor: 'pointer', zIndex: 1000, boxShadow: '0 4px 20px rgba(168,85,247,0.5)',
-            animation: 'pulse 1.5s infinite',
-          }}
-        >
+        <div onClick={unlockAudio} style={{
+          position: 'fixed', bottom: 60, left: '50%', transform: 'translateX(-50%)',
+          background: 'rgba(168, 85, 247, 0.95)', color: 'white',
+          padding: '10px 20px', borderRadius: 20, fontWeight: 700, fontSize: '0.9rem',
+          cursor: 'pointer', zIndex: 1000, boxShadow: '0 4px 20px rgba(168,85,247,0.5)',
+          animation: 'pulse 1.5s infinite',
+        }}>
           🔊 Tik voor geluid
         </div>
       )}

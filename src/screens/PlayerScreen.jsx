@@ -257,8 +257,6 @@ function PlayerGame({ session, team, onFinish }) {
 
     if (isCorrect && newStreak >= 3) points = Math.round(points * 1.5);
 
-    if (question.is_finale) points = Math.round(points * 2);
-
     await supabase.from('answers').insert({
       session_id: session.id, team_id: team.id, question_id: question.id,
       answer_index: answerData, is_correct: isCorrect,
@@ -319,17 +317,6 @@ function PlayerGame({ session, team, onFinish }) {
 
   return (
     <div>
-      {question.is_finale && (
-        <div style={{
-          background: 'linear-gradient(135deg, #dc2626, #ef4444)',
-          borderRadius: 12, padding: '8px 16px', marginBottom: 10,
-          textAlign: 'center', fontWeight: 900, fontSize: '1.1rem',
-          animation: 'pulse 1s infinite',
-          boxShadow: '0 0 30px rgba(220, 38, 38, 0.7)',
-        }}>
-          🎰 FINALE — DUBBELE PUNTEN! 🎰
-        </div>
-      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <div className="title" style={{ fontSize: '1.2rem', margin: 0 }}>Vraag {questionIndex + 1}</div>
         {streak >= 2 && <div className="streak-badge" style={{ margin: 0, fontSize: '0.95rem' }}>🔥 {streak}</div>}
@@ -421,7 +408,6 @@ function PlayerGame({ session, team, onFinish }) {
             <p style={{ color: '#fbbf24', fontWeight: 700, marginTop: 6 }}>
               +{lastPoints} punten
               {lastSpeedBonus > 0 && <span style={{ color: '#34d399', marginLeft: 6 }}>⚡ +{lastSpeedBonus}% snelheid</span>}
-              {question.is_finale && <span style={{ color: '#ef4444', marginLeft: 6 }}>🎰 x2</span>}
             </p>
           )}
           {question.question_type === 'estimate' && (

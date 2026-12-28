@@ -141,7 +141,6 @@ function EditQuizScreen({ quiz, onBack }) {
                   {q.points} pts · {q.time_limit_sec}s · {q.question_type}
                   {q.image_url && ' · 📸'}{q.audio_url && ' · 🎵'}{q.explanation && ' · 💡'}{q.spotify_track_id && ' · 🎧'}
                   {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
-                  {q.is_finale && ' · 🎰 FINALE'}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -492,7 +491,8 @@ function HostChooseQuiz({ onBack }) {
       <LobbyTeams sessionId={session.id} />
       <button className="btn btn-success" onClick={async () => {
         playStart();
-        await supabase.from('sessions').update({ status: 'playing', current_question_index: 0 }).eq('id', session.id);
+        // ⭐ FIX: status 'playing' MAAR index = -1 (wacht nog op regels-scherm)
+        await supabase.from('sessions').update({ status: 'playing', current_question_index: -1 }).eq('id', session.id);
         setStatus('playing');
       }}>🚀 Start de quiz</button>
     </div>
@@ -592,7 +592,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(ts || []);
 
-      // Check voor leider-wissel
       if (ts && ts.length > 0 && previousLeader && ts[0].id !== previousLeader) {
         const oldLeader = ts.find(t => t.id === previousLeader);
         if (oldLeader) {
@@ -639,7 +638,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     const nextRound = allQuestions[next].round_number;
 
     if (currentRound && nextRound && nextRound !== currentRound) {
-      // Pauze na ronde 3
       if (currentRound === 3) {
         setRoundJustFinished(currentRound);
         setShowPause(true);
@@ -679,13 +677,17 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             <li>🔥 <strong>3 op rij goed</strong> = +50% bonus</li>
             <li>🃏 <strong>1 Joker</strong> per team</li>
             <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie</li>
-            <li>🎰 <strong>Finale</strong> = dubbele punten!</li>
             <li>👑 <strong>Leider-kroon</strong> = gouden rand</li>
             <li>💀 <strong>Laatste team</strong> = rode rand</li>
           </ul>
         </div>
         <div className="card center">
-          <button className="btn btn-success" onClick={() => { setShowRules(false); playStart(); }}>
+          <button className="btn btn-success" onClick={async () => {
+            setShowRules(false);
+            playStart();
+            // ⭐ FIX: nu pas index = 0 → spelers zien vraag 1
+            await supabase.from('sessions').update({ current_question_index: 0 }).eq('id', sessionId);
+          }}>
             🚀 Start de quiz
           </button>
         </div>
@@ -693,7 +695,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     );
   }
 
-  // Pauze-scherm na ronde 3
   if (showPause) {
     const sorted = [...teams].sort((a, b) => b.score - a.score);
     return (
@@ -802,7 +803,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     ? answers.reduce((prev, curr) => (curr.response_ms < prev.response_ms ? curr : prev))
     : null;
 
-  // Thema-kleur per ronde
   const roundColors = {
     1: { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.5)', emoji: '👨‍👩‍👧' },
     2: { bg: 'rgba(34, 197, 94, 0.15)', border: 'rgba(34, 197, 94, 0.5)', emoji: '🌿' },
@@ -1020,7 +1020,6 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   );
 }
 
-// Podium met drumroll + onthulling
 function Podium({ sessionId }) {
   const [teams, setTeams] = useState([]);
   const [revealIndex, setRevealIndex] = useState(-1);
@@ -1035,9 +1034,7 @@ function Podium({ sessionId }) {
 
   useEffect(() => {
     if (teams.length === 0) return;
-    // Start drumroll
     playDrumroll();
-    // Onthul teams van laatste naar eerste
     const total = teams.length;
     let current = total - 1;
     const interval = setInterval(() => {
