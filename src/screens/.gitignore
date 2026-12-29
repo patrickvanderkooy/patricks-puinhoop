@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.DS_Store
+*.log
+
+# Grote mediabestanden NIET naar GitHub
+*.zip
+*.mp4
+*.mp3
+*.wav
+*.mov
+*.avi
+foto's/
