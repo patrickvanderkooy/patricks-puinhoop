@@ -965,9 +965,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
         setRoundJustFinished(currentRound);
         setShowRoundStatus(true);
       }
-      await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
-      setCurrentIndex(next);
-      setQuestion(allQuestions[next]);
+      await supabase.from('sessions').update({ status: 'round_end' }).eq('id', sessionId);
       return;
     }
 
@@ -1049,7 +1047,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
             </div>
           ))}
         </div>
-        <button type="button" className="btn btn-success" onClick={() => setShowPause(false)}>➡️ Start ronde 4 — Muziek!</button>
+        <button type="button" className="btn btn-success" onClick={async () => { setShowPause(false); await supabase.from('sessions').update({ status: 'playing', current_question_index: currentIndex + 1 }).eq('id', sessionId); setCurrentIndex(currentIndex + 1); setQuestion(allQuestions[currentIndex + 1]); }}>➡️ Start ronde 4 — Muziek!</button>
       </div>
     );
   }
@@ -1084,7 +1082,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
             </div>
           ))}
         </div>
-        <button type="button" className="btn btn-success" onClick={() => setShowRoundStatus(false)}>➡️ Start ronde {nextRound}!</button>
+        <button type="button" className="btn btn-success" onClick={async () => { setShowRoundStatus(false); await supabase.from('sessions').update({ status: 'playing', current_question_index: currentIndex + 1 }).eq('id', sessionId); setCurrentIndex(currentIndex + 1); setQuestion(allQuestions[currentIndex + 1]); }}>➡️ Start ronde {nextRound}!</button>
       </div>
     );
   }
