@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+?import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 import { playCorrect, playWrong, playStreak, playJoker } from '../sounds';
 
@@ -12,13 +12,13 @@ const ROUND_LABELS = {
   5: "BN'ers",
 };
 
-const EMOJIS = ['ðŸ¦Š', 'ðŸ¦', 'ðŸ¼', 'ðŸ¸', 'ðŸ™', 'ðŸ¦„', 'ðŸ¦–', 'ðŸ•', 'ðŸ»', 'âš¡', 'ðŸŽ¯', 'ðŸ‘‘'];
+const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🐙', '🦄', '🦖', '🍕', '🍻', '⚡', '🎯', '👑'];
 
 export default function PlayerScreen({ go }) {
   const [step, setStep] = useState('join'); // join | lobby | playing | finished
   const [code, setCode] = useState('');
   const [teamName, setTeamName] = useState('');
-  const [emoji, setEmoji] = useState('ðŸ¦Š');
+  const [emoji, setEmoji] = useState('🦊');
   const [session, setSession] = useState(null);
   const [team, setTeam] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -66,7 +66,7 @@ export default function PlayerScreen({ go }) {
         setTeam(tm);
         setCode(sess.code || '');
         setTeamName(tm.name || '');
-        setEmoji(tm.emoji || 'ðŸ¦Š');
+        setEmoji(tm.emoji || '🦊');
         setQuestions(qs || []);
         setCurrentIndex(sess.current_question_index ?? -1);
 
@@ -323,7 +323,7 @@ export default function PlayerScreen({ go }) {
   if (step === 'join') {
     return (
       <div>
-        <button type="button" className="btn btn-ghost" onClick={() => go('home')}>â† Terug</button>
+        <button type="button" className="btn btn-ghost" onClick={() => go('home')}>← Terug</button>
         <div className="title" style={{ fontSize: '1.8rem' }}>Speel mee</div>
         <form className="card" onSubmit={joinGame}>
           <label style={{ display: 'block', marginBottom: 6, color: '#94a3b8' }}>Quizcode (6 cijfers)</label>
@@ -412,7 +412,7 @@ export default function PlayerScreen({ go }) {
 
       <div className="card">
         <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>
-          Vraag {currentIndex + 1} Â· {currentQuestion.round_name || ROUND_LABELS[currentQuestion.round_number] || ''}
+          Vraag {currentIndex + 1} · {currentQuestion.round_name || ROUND_LABELS[currentQuestion.round_number] || ''}
         </p>
 
         {currentQuestion.image_url && (
@@ -456,14 +456,14 @@ export default function PlayerScreen({ go }) {
             onClick={() => setUseJoker(prev => !prev)}
             style={{ marginBottom: 12 }}
           >
-            {useJoker ? 'ðŸƒ Joker staat AAN (+50% vangnet)' : `ðŸƒ Gebruik Joker (${team.jokers} over)`}
+            {useJoker ? '🃏 Joker staat AAN (+50% vangnet)' : `🃏 Gebruik Joker (${team.jokers} over)`}
           </button>
         )}
 
         {submittedAnswer ? (
           <div className="center" style={{ padding: 14 }}>
             <p style={{ fontSize: '1.2rem', fontWeight: 800, color: submittedAnswer.is_correct ? '#34d399' : '#f87171' }}>
-              {submittedAnswer.is_correct ? 'âœ… Goed!' : 'âŒ Helaas!'}
+              {submittedAnswer.is_correct ? '✅ Goed!' : '❌ Helaas!'}
             </p>
             <p style={{ color: '#fbbf24', marginTop: 6 }}>+{submittedAnswer.points_earned} punten</p>
             <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: 8 }}>Wachten op de rest...</p>
