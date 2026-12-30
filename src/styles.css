@@ -291,3 +291,5 @@ select {
     transform: translate(-50%, -50%) scale(1);
   }
 }
+/* fix-ui-contrast */
+.card, .home-card { color: #f8fafc; }

@@ -1016,8 +1016,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
   if (showPause) {
     return (
-      <div className="center" style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center' }}>
-        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff', marginBottom: 12 }}>
+      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
+        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
           ☕ Pauze — Einde ronde 3
         </div>
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
@@ -1030,12 +1030,13 @@ function HostGame({ sessionId, onFinish, onStop }) {
             style={{ minWidth: 280 }}
             onClick={async () => {
               setShowPause(false);
+              const nextIdx = currentIndex + 1;
               await supabase
                 .from('sessions')
-                .update({ status: 'playing', current_question_index: currentIndex + 1 })
+                .update({ status: 'playing', current_question_index: nextIdx })
                 .eq('id', sessionId);
-              setCurrentIndex(currentIndex + 1);
-              setQuestion(allQuestions[currentIndex + 1]);
+              setCurrentIndex(nextIdx);
+              setQuestion(allQuestions[nextIdx]);
             }}
           >
             ⚡ Start ronde 4 — Muziek!
@@ -1047,8 +1048,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
   if (showRoundStatus) {
     return (
-      <div className="center" style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center' }}>
-        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff', marginBottom: 12 }}>
+      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
+        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
           🏁 Einde ronde {roundJustFinished}
         </div>
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
@@ -1061,12 +1062,13 @@ function HostGame({ sessionId, onFinish, onStop }) {
             style={{ minWidth: 280 }}
             onClick={async () => {
               setShowRoundStatus(false);
+              const nextIdx = currentIndex + 1;
               await supabase
                 .from('sessions')
-                .update({ status: 'playing', current_question_index: next })
+                .update({ status: 'playing', current_question_index: nextIdx })
                 .eq('id', sessionId);
-              setCurrentIndex(next);
-              setQuestion(allQuestions[next]);
+              setCurrentIndex(nextIdx);
+              setQuestion(allQuestions[nextIdx]);
             }}
           >
             ⚡ Start ronde {nextRound}!

@@ -1,52 +1,91 @@
-﻿export default function HomeScreen({ go }) {
+export default function HomeScreen({ go }) {
   return (
-    <div className="center" style={{ maxWidth: 680, margin: '0 auto', padding: '32px 16px' }}>
-      <div className="title" style={{ fontSize: '2.4rem', marginBottom: 10 }}>
+    <div
+      style={{
+        minHeight: '80vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px 16px',
+        textAlign: 'center',
+        color: '#f8fafc',
+      }}
+    >
+      <h1
+        style={{
+          fontSize: '2.6rem',
+          fontWeight: 900,
+          margin: '0 0 10px 0',
+          color: '#ffffff',
+        }}
+      >
         Patrick&apos;s Puinhoop
-      </div>
-      <p style={{ color: '#94a3b8', fontSize: '1.05rem', marginBottom: 28 }}>
+      </h1>
+      <p
+        style={{
+          color: '#e2e8f0',
+          fontSize: '1.15rem',
+          margin: '0 0 28px 0',
+        }}
+      >
         Waar niemand het weet, maar iedereen lacht.
       </p>
 
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 640,
+          display: 'grid',
+          gap: 16,
+        }}
+      >
         <button
           type="button"
-          className="card"
-          style={{
-            textAlign: 'left',
-            cursor: 'pointer',
-            border: '1px solid rgba(251, 191, 36, 0.35)',
-          }}
           onClick={() => go('admin')}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            padding: '22px 24px',
+            borderRadius: 16,
+            background: '#1e293b',
+            border: '2px solid #fbbf24',
+            color: '#f8fafc',
+            cursor: 'pointer',
+          }}
         >
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, marginBottom: 6 }}>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', marginBottom: 6 }}>
             👑 Ik ben beheerder
           </div>
-          <div style={{ color: '#cbd5e1', fontSize: '0.95rem' }}>
+          <div style={{ color: '#e2e8f0', fontSize: '1rem', marginBottom: 10 }}>
             Maak een quiz, host het spel, zie het scorebord.
           </div>
-          <div style={{ color: '#fbbf24', fontWeight: 700, marginTop: 12 }}>
+          <div style={{ color: '#fde047', fontWeight: 800 }}>
             Start als beheerder →
           </div>
         </button>
 
         <button
           type="button"
-          className="card"
-          style={{
-            textAlign: 'left',
-            cursor: 'pointer',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
-          }}
           onClick={() => go('player')}
+          style={{
+            width: '100%',
+            textAlign: 'left',
+            padding: '22px 24px',
+            borderRadius: 16,
+            background: '#1e293b',
+            border: '2px solid #38bdf8',
+            color: '#f8fafc',
+            cursor: 'pointer',
+          }}
         >
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, marginBottom: 6 }}>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', marginBottom: 6 }}>
             🎮 Ik ben speler
           </div>
-          <div style={{ color: '#cbd5e1', fontSize: '0.95rem' }}>
+          <div style={{ color: '#e2e8f0', fontSize: '1rem', marginBottom: 10 }}>
             Voer de code in, kies je teamnaam, speel mee.
           </div>
-          <div style={{ color: '#38bdf8', fontWeight: 700, marginTop: 12 }}>
+          <div style={{ color: '#7dd3fc', fontWeight: 800 }}>
             Speel mee →
           </div>
         </button>
