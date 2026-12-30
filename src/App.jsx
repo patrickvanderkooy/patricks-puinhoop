@@ -4,7 +4,7 @@ import AdminScreen from './screens/AdminScreen';
 import PlayerScreen from './screens/PlayerScreen';
 import { playClick, setMuted, unlockAudio } from './sounds';
 
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.4';
 
 export default function App() {
   const [screen, setScreen] = useState('home');
@@ -17,12 +17,19 @@ export default function App() {
     if (ctx) {
       setAudioUnlocked(true);
     }
+    return ctx;
   };
 
   useEffect(() => {
-    const handler = () => handleUnlockAudio();
+    const handler = () => {
+      handleUnlockAudio();
+    };
     document.addEventListener('pointerdown', handler, { once: true });
-    return () => document.removeEventListener('pointerdown', handler);
+    document.addEventListener('click', handler, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', handler);
+      document.removeEventListener('click', handler);
+    };
   }, []);
 
   const go = (nextScreen, nextParams = {}) => {
@@ -33,10 +40,19 @@ export default function App() {
   };
 
   const toggleMute = () => {
-    handleUnlockAudio();
+    const ctx = handleUnlockAudio();
     const next = !muted;
     setMutedState(next);
     setMuted(next);
+
+    if (!next) {
+      const playTest = () => playClick();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(playTest).catch(playTest);
+      } else {
+        setTimeout(playTest, 40);
+      }
+    }
   };
 
   return (
@@ -88,7 +104,17 @@ export default function App() {
       {!audioUnlocked && screen === 'home' && (
         <button
           type="button"
-          onClick={handleUnlockAudio}
+          onClick={() => {
+            const ctx = handleUnlockAudio();
+            const playTest = () => {
+              if (!muted) playClick();
+            };
+            if (ctx && ctx.state === 'suspended') {
+              ctx.resume().then(playTest).catch(playTest);
+            } else {
+              setTimeout(playTest, 40);
+            }
+          }}
           style={{
             position: 'fixed',
             bottom: 60,
