@@ -832,6 +832,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
   const [showSpotifyPlayer, setShowSpotifyPlayer] = useState(false);
+  const [revealSpotifyInfo, setRevealSpotifyInfo] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
   const previousLeaderRef = useRef(null);
@@ -889,6 +890,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setPerfectSoundPlayed(false);
     setAnswers([]);
     setShowSpotifyPlayer(false);
+    setRevealSpotifyInfo(false);
   }, [question?.id]);
 
   useEffect(() => {
@@ -945,6 +947,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setShowSpotifyPlayer(false);
+    setRevealSpotifyInfo(false);
 
     const next = currentIndex + 1;
     if (!allQuestions || next >= allQuestions.length) {
@@ -1084,6 +1087,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
   const canAdvance = totalTeams === 0 || allTeamsAnswered || timeExpired;
+  const canRevealSpotify = allTeamsAnswered || timeExpired;
   const correctLetter = String.fromCharCode(65 + (question.correct_index || 0));
 
   const missingTeams = teams.filter(t => !answeredTeamIds.includes(t.id));
@@ -1191,24 +1195,62 @@ function HostGame({ sessionId, onFinish, onStop }) {
                 {!showSpotifyPlayer ? (
                   <>
                     <p style={{ fontSize: '1.6rem', marginBottom: 6 }}>🎵</p>
-                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>Muziekvraag — druk op &quot;Speel af&quot;</p>
-                    <button type="button" className="btn btn-success" onClick={() => setShowSpotifyPlayer(true)} style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}>
-                      ▶️ Speel af
+                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>Blind muziekfragment — titel en artiest blijven verborgen</p>
+                    <button
+                      type="button"
+                      className="btn btn-success"
+                      onClick={() => setShowSpotifyPlayer(true)}
+                      style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}
+                    >
+                      ▶️ Start blind fragment
                     </button>
                   </>
                 ) : (
                   <>
                     <p style={{ fontSize: '1.4rem', marginBottom: 4 }}>🎵</p>
-                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>Muziek wordt afgespeeld...</p>
-                    <iframe
-                      src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                      width="100%"
-                      height="110"
-                      frameBorder="0"
-                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      loading="lazy"
-                      style={{ borderRadius: 12, marginTop: 10 }}
-                    />
+                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
+                      {revealSpotifyInfo ? 'Nummer onthuld' : 'Blind muziekfragment actief (info verborgen)'}
+                    </p>
+                    <div
+                      style={{
+                        opacity: revealSpotifyInfo ? 1 : 0,
+                        height: revealSpotifyInfo ? 110 : 1,
+                        overflow: 'hidden',
+                        pointerEvents: revealSpotifyInfo ? 'auto' : 'none',
+                        marginTop: revealSpotifyInfo ? 10 : 0,
+                        transition: 'opacity 0.2s ease',
+                      }}
+                    >
+                      <iframe
+                        src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
+                        width="100%"
+                        height="110"
+                        frameBorder="0"
+                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                        loading="lazy"
+                        style={{ borderRadius: 12 }}
+                      />
+                    </div>
+                    {canRevealSpotify && !revealSpotifyInfo && (
+                      <button
+                        type="button"
+                        className="btn btn-warning"
+                        onClick={() => setRevealSpotifyInfo(true)}
+                        style={{ width: 'auto', padding: '10px 20px', fontSize: '0.9rem', marginTop: 10, marginBottom: 0 }}
+                      >
+                        🔓 Onthul nummer
+                      </button>
+                    )}
+                    {revealSpotifyInfo && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => setRevealSpotifyInfo(false)}
+                        style={{ width: 'auto', padding: '8px 16px', fontSize: '0.8rem', marginTop: 8, marginBottom: 0 }}
+                      >
+                        🙈 Verberg weer
+                      </button>
+                    )}
                   </>
                 )}
               </div>
