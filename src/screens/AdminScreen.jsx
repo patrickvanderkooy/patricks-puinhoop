@@ -975,7 +975,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setQuestion(allQuestions[next]);
     const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
     setTeams(ts || []);
-    if (isMilestone) setShowMilestone(true);
+    // mijlpaal-pauze uit: alleen pauze bij ronde-einde
   };
 
   if (!question) return <div className="card">Laden...</div>;
@@ -1079,30 +1079,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
   }
 
 
-  if (showMilestone) {
-    return (
-      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
-        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
-          ☕ Pauze na vraag {currentIndex}
-        </div>
-        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
-          Even rust. Druk hieronder om verder te gaan.
-        </p>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <button
-            type="button"
-            className="btn btn-success"
-            style={{ minWidth: 280 }}
-            onClick={() => setShowMilestone(false)}
-          >
-            ➡️ Verder met de quiz
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const answeredTeamIds = answers.map(a => a.team_id);
+    const answeredTeamIds = answers.map(a => a.team_id);
   const totalTeams = teams.length;
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
