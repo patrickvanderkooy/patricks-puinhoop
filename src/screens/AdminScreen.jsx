@@ -218,7 +218,10 @@ function EditQuizScreen({ quiz, onBack }) {
                 <p style={{ fontSize: '0.9rem', marginBottom: 6 }}>{q.question_text}</p>
                 <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                   {q.points} pts · {q.time_limit_sec}s · {q.question_type}
+<<<<<<< HEAD
                   {q.question_type === 'estimate' && ` (±${q.tolerance_pct ?? 10}%)`}
+=======
+>>>>>>> origin/main
                   {q.image_url && ' · 📸'}
                   {q.explanation_image_url && ' · 🖼️💡'}
                   {q.audio_url && ' · 🎵'}
@@ -336,8 +339,11 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
       const updates = {
         question_text: qText.trim(),
         question_type: qType,
+<<<<<<< HEAD
         round_number: roundNumber,
         round_name: ROUND_LABELS[roundNumber] || null,
+=======
+>>>>>>> origin/main
         points,
         time_limit_sec: time,
         explanation: explanation.trim() || null,
@@ -656,7 +662,11 @@ function HostChooseQuiz({ onBack }) {
   const [session, setSession] = useState(null);
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('choose');
+<<<<<<< HEAD
   const [options, setOptions] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: false });
+=======
+  const [options, setOptions] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: true });
+>>>>>>> origin/main
 
   useEffect(() => {
     let active = true;
@@ -857,6 +867,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
       if (cancelled) return;
 
       if (qs && qs.length > 0) {
+<<<<<<< HEAD
         let prepared = flags.shuffleQuestions ? shuffleArray(qs) : [...qs];
         if (flags.shuffleOptions) {
           prepared = prepared.map(q => {
@@ -870,6 +881,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
         setQuestion(prepared[0]);
         setTotalQuestions(prepared.length);
         setAllQuestions(prepared);
+=======
+        setQuestion(qs[0]);
+        setTotalQuestions(qs.length);
+        setAllQuestions(qs);
+>>>>>>> origin/main
       }
 
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
@@ -910,9 +926,12 @@ function HostGame({ sessionId, onFinish, onStop }) {
       const { data: ans } = await supabase.from('answers').select('*').eq('session_id', sessionId).eq('question_id', question.id);
       if (cancelled) return;
 
+<<<<<<< HEAD
       setTeams(ts || []);
       setAnswers(ans || []);
 
+=======
+>>>>>>> origin/main
       if (ts && ts.length > 0 && previousLeaderRef.current && ts[0].id !== previousLeaderRef.current) {
         const oldLeader = ts.find(t => t.id === previousLeaderRef.current);
         if (oldLeader) {
@@ -937,7 +956,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
         }
       }
     }, 1000);
+<<<<<<< HEAD
     return () => { cancelled = true; clearInterval(interval); };
+=======
+    return () => clearInterval(interval);
+>>>>>>> origin/main
   }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
 
   const nextQuestion = async () => {
@@ -1056,6 +1079,10 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
   if (showRoundStatus) {
     const sorted = [...teams].sort((a, b) => b.score - a.score);
+<<<<<<< HEAD
+=======
+    const roundNames = { 1: 'Familieronde', 2: 'Natuur NL', 3: 'Puinhoop-Schattingen', 4: 'Muziek', 5: "BN'ers" };
+>>>>>>> origin/main
     const nextRound = (roundJustFinished || 0) + 1;
     return (
       <div className="podium-overlay">
@@ -1121,7 +1148,10 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const totalTeams = teams.length;
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
+<<<<<<< HEAD
   const canAdvance = totalTeams === 0 || allTeamsAnswered || timeExpired;
+=======
+>>>>>>> origin/main
   const correctLetter = String.fromCharCode(65 + (question.correct_index || 0));
 
   const missingTeams = teams.filter(t => !answeredTeamIds.includes(t.id));
@@ -1208,11 +1238,14 @@ function HostGame({ sessionId, onFinish, onStop }) {
                     transformOrigin: `${50 + (question.image_offset_x || 0)}% ${50 + (question.image_offset_y || 0)}%`,
                   }}
                 />
+<<<<<<< HEAD
               </div>
             )}
             {question.audio_url && (
               <div style={{ marginBottom: 10 }}>
                 <audio controls src={question.audio_url} style={{ width: '100%' }} />
+=======
+>>>>>>> origin/main
               </div>
             )}
             {question.spotify_track_id && (
@@ -1266,7 +1299,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
                     padding: '10px 12px',
                     fontSize: '0.9rem',
                     marginBottom: 6,
+<<<<<<< HEAD
                     background: (allTeamsAnswered || timeExpired) && i === question.correct_index ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+=======
+                    background: allTeamsAnswered && i === question.correct_index ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+>>>>>>> origin/main
                   }}
                 >
                   <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
@@ -1298,12 +1335,17 @@ function HostGame({ sessionId, onFinish, onStop }) {
             )}
           </div>
 
+<<<<<<< HEAD
           <button type="button" className="btn btn-success" onClick={nextQuestion} disabled={!canAdvance} style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
             {allTeamsAnswered
               ? '➡️ Volgende vraag (iedereen is klaar)'
               : timeExpired
                 ? '➡️ Volgende vraag (tijd verstreken)'
                 : `⏳ Wachten op teams (${answeredCount}/${totalTeams})`}
+=======
+          <button type="button" className="btn btn-success" onClick={nextQuestion} style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
+            ➡️ Volgende vraag {allTeamsAnswered && '(iedereen is klaar)'}
+>>>>>>> origin/main
           </button>
           {!canAdvance && (
             <>
@@ -1377,7 +1419,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
                             : `Keuze: ${String.fromCharCode(65 + a.answer_index)}`}
                           {' · '}
                           <span style={{ color: '#fbbf24' }}>+{a.points_earned} pt</span>
+<<<<<<< HEAD
                           {sessionFlags.speedBonus && a.speed_bonus_pct > 0 && <span style={{ color: '#34d399' }}> ⚡{a.speed_bonus_pct}%</span>}
+=======
+                          {a.speed_bonus_pct > 0 && <span style={{ color: '#34d399' }}> ⚡{a.speed_bonus_pct}%</span>}
+>>>>>>> origin/main
                         </span>
                         <span style={{ color: '#94a3b8' }}>{Math.round(a.response_ms / 100) / 10}s</span>
                       </div>
@@ -1551,11 +1597,25 @@ function CreateQuizScreen({ onBack }) {
   }, [explanationImageFile]);
 
   const handleImage = (e) => {
+<<<<<<< HEAD
     setImageFile(e.target.files?.[0] || null);
   };
 
   const handleExplanationImage = (e) => {
     setExplanationImageFile(e.target.files?.[0] || null);
+=======
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleExplanationImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExplanationImageFile(file);
+    setExplanationImagePreview(URL.createObjectURL(file));
+>>>>>>> origin/main
   };
 
   const addQuestion = () => {
@@ -1572,11 +1632,16 @@ function CreateQuizScreen({ onBack }) {
     } else {
       const num = parseFloat(correctOpen.replace(',', '.'));
       if (!correctOpen.trim() || Number.isNaN(num)) { alert('Vul een geldig getal in'); return; }
+<<<<<<< HEAD
       qo = { question_text: qText.trim(), options: [], correct_index: 0, correct_value: num, tolerance_pct: tolerancePct, points, time_limit_sec: time, question_type: 'estimate' };
+=======
+      qo = { question_text: qText.trim(), options: [], correct_index: 0, correct_value: num, tolerance_pct: 10, points, time_limit_sec: time, question_type: 'estimate' };
+>>>>>>> origin/main
     }
 
     setQuestions([
       ...questions,
+<<<<<<< HEAD
       {
         ...qo,
         imageFile,
@@ -1586,6 +1651,9 @@ function CreateQuizScreen({ onBack }) {
         round_number: roundNumber,
         round_name: ROUND_LABELS[roundNumber] || null,
       },
+=======
+      { ...qo, imageFile, imagePreview, explanation: explanation.trim(), explanationImageFile, explanationImagePreview, category },
+>>>>>>> origin/main
     ]);
     setQText('');
     setOpts(['', '', '', '']);
@@ -1593,7 +1661,13 @@ function CreateQuizScreen({ onBack }) {
     setCorrectOpen('');
     setExplanation('');
     setImageFile(null);
+<<<<<<< HEAD
     setExplanationImageFile(null);
+=======
+    setImagePreview(null);
+    setExplanationImageFile(null);
+    setExplanationImagePreview(null);
+>>>>>>> origin/main
     const fi = document.getElementById('q-image-input');
     if (fi) fi.value = '';
     const efi = document.getElementById('q-explanation-image-input');
@@ -1638,8 +1712,12 @@ function CreateQuizScreen({ onBack }) {
           explanation: q.explanation || null,
           explanation_image_url: explanationImageUrl,
           category: q.category || category,
+<<<<<<< HEAD
           round_number: q.round_number || 1,
           round_name: q.round_name || ROUND_LABELS[q.round_number || 1],
+=======
+          round_number: 1,
+>>>>>>> origin/main
         });
       }
       const { error: e2 } = await supabase.from('questions').insert(toInsert);
@@ -1711,6 +1789,7 @@ function CreateQuizScreen({ onBack }) {
           </div>
         )}
         {(qType === 'open' || qType === 'estimate') && (
+<<<<<<< HEAD
           <>
             <input placeholder={qType === 'open' ? 'Juiste antwoord' : 'Juiste getal'} value={correctOpen} onChange={e => setCorrectOpen(e.target.value)} />
             {qType === 'estimate' && (
@@ -1720,6 +1799,9 @@ function CreateQuizScreen({ onBack }) {
               </div>
             )}
           </>
+=======
+          <input placeholder={qType === 'open' ? 'Juiste antwoord' : 'Juiste getal'} value={correctOpen} onChange={e => setCorrectOpen(e.target.value)} />
+>>>>>>> origin/main
         )}
         <textarea placeholder="💡 Uitleg (optioneel)" value={explanation} onChange={e => setExplanation(e.target.value)} rows={2} style={{ marginTop: 10 }} />
         <div style={{ marginTop: 10 }}>
