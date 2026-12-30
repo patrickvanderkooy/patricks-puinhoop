@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import { playCorrect, playWrong, playStreak, playJoker } from '../sounds';
 
 const STORAGE_KEY = 'puinhoop_player_session';
+const MAX_MEMBERS = 4;
 
 const ROUND_LABELS = {
   1: 'Familieronde',
@@ -14,10 +15,19 @@ const ROUND_LABELS = {
 
 const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🐙', '🦄', '🦖', '🍕', '🍻', '⚡', '🎯', '👑'];
 
+function normalizeMembers(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((m) => String(m || '').trim())
+    .filter(Boolean)
+    .slice(0, MAX_MEMBERS);
+}
+
 export default function PlayerScreen({ go }) {
   const [step, setStep] = useState('join'); // join | lobby | playing | finished
   const [code, setCode] = useState('');
   const [teamName, setTeamName] = useState('');
+  const [members, setMembers] = useState(['']);
   const [emoji, setEmoji] = useState('🦊');
   const [session, setSession] = useState(null);
   const [team, setTeam] = useState(null);
@@ -32,6 +42,21 @@ export default function PlayerScreen({ go }) {
   const [submitting, setSubmitting] = useState(false);
   const questionStartRef = useRef(Date.now());
   const lastQuestionIdRef = useRef(null);
+
+  const updateMember = (index, value) => {
+    setMembers((prev) => prev.map((m, i) => (i === index ? value : m)));
+  };
+
+  const addMember = () => {
+    setMembers((prev) => (prev.length >= MAX_MEMBERS ? prev : [...prev, '']));
+  };
+
+  const removeMember = (index) => {
+    setMembers((prev) => {
+      if (prev.length <= 1) return [''];
+      return prev.filter((_, i) => i !== index);
+    });
+  };
 
   // Reconnect bij refresh
   useEffect(() => {
@@ -67,6 +92,8 @@ export default function PlayerScreen({ go }) {
         setCode(sess.code || '');
         setTeamName(tm.name || '');
         setEmoji(tm.emoji || '🦊');
+        const loadedMembers = normalizeMembers(tm.members);
+        setMembers(loadedMembers.length > 0 ? loadedMembers : ['']);
         setQuestions(qs || []);
         setCurrentIndex(sess.current_question_index ?? -1);
 
@@ -158,12 +185,18 @@ export default function PlayerScreen({ go }) {
     setError('');
     const cleanCode = code.trim();
     const cleanName = teamName.trim();
+    const cleanMembers = normalizeMembers(members);
+
     if (cleanCode.length !== 6) {
       setError('Vul de 6-cijferige code in.');
       return;
     }
     if (!cleanName) {
       setError('Kies een teamnaam.');
+      return;
+    }
+    if (cleanMembers.length === 0) {
+      setError('Vul minimaal 1 naam in (maximaal 4 per team).');
       return;
     }
 
@@ -187,27 +220,45 @@ export default function PlayerScreen({ go }) {
       .eq('quiz_id', sess.quiz_id)
       .order('position');
 
-    const { data: newTeam, error: teamErr } = await supabase
+    const basePayload = {
+      session_id: sess.id,
+      name: cleanName,
+      emoji,
+      score: 0,
+      streak: 0,
+      jokers: 1,
+    };
+
+    let { data: newTeam, error: teamErr } = await supabase
       .from('teams')
-      .insert({
-        session_id: sess.id,
-        name: cleanName,
-        emoji,
-        score: 0,
-        streak: 0,
-        jokers: 1,
-      })
+      .insert({ ...basePayload, members: cleanMembers })
       .select()
       .single();
+
+    // Fallback als de kolom `members` nog niet bestaat in Supabase
+    if (teamErr && /members/i.test(teamErr.message || '')) {
+      const retry = await supabase
+        .from('teams')
+        .insert(basePayload)
+        .select()
+        .single();
+      newTeam = retry.data;
+      teamErr = retry.error;
+    }
 
     if (teamErr || !newTeam) {
       setError(teamErr?.message || 'Kon team niet aanmaken.');
       return;
     }
 
+    const teamWithMembers = {
+      ...newTeam,
+      members: normalizeMembers(newTeam.members).length > 0 ? normalizeMembers(newTeam.members) : cleanMembers,
+    };
+
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ sessionId: sess.id, teamId: newTeam.id }));
     setSession(sess);
-    setTeam(newTeam);
+    setTeam(teamWithMembers);
     setQuestions(qs || []);
     setCurrentIndex(sess.current_question_index ?? -1);
     setStep(sess.status === 'playing' ? 'playing' : 'lobby');
@@ -308,7 +359,7 @@ export default function PlayerScreen({ go }) {
     if (teamErr) {
       setSyncError('Score kon niet worden bijgewerkt: ' + teamErr.message);
     } else if (updatedTeam) {
-      setTeam(updatedTeam);
+      setTeam((prev) => ({ ...prev, ...updatedTeam }));
     }
 
     if (jokerActive) playJoker();
@@ -320,6 +371,8 @@ export default function PlayerScreen({ go }) {
     setSubmitting(false);
   };
 
+  const activeMembers = normalizeMembers(team?.members);
+
   if (step === 'join') {
     return (
       <div>
@@ -329,19 +382,59 @@ export default function PlayerScreen({ go }) {
           <label style={{ display: 'block', marginBottom: 6, color: '#94a3b8' }}>Quizcode (6 cijfers)</label>
           <input
             value={code}
-            onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="123456"
             inputMode="numeric"
           />
+
           <label style={{ display: 'block', marginBottom: 6, color: '#94a3b8' }}>Teamnaam</label>
           <input
             value={teamName}
-            onChange={e => setTeamName(e.target.value)}
+            onChange={(e) => setTeamName(e.target.value)}
             placeholder="De Puinruimers"
           />
+
+          <label style={{ display: 'block', marginBottom: 6, color: '#94a3b8' }}>
+            Teamleden (max. {MAX_MEMBERS} per team)
+          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+            {members.map((member, idx) => (
+              <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  value={member}
+                  onChange={(e) => updateMember(idx, e.target.value)}
+                  placeholder={`Speler ${idx + 1}`}
+                  style={{ marginBottom: 0, flex: 1 }}
+                />
+                {members.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ width: 'auto', padding: '8px 12px', marginBottom: 0 }}
+                    onClick={() => removeMember(idx)}
+                    aria-label={`Verwijder speler ${idx + 1}`}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {members.length < MAX_MEMBERS && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginBottom: 14 }}
+              onClick={addMember}
+            >
+              + Speler toevoegen ({members.length}/{MAX_MEMBERS})
+            </button>
+          )}
+
           <label style={{ display: 'block', marginBottom: 8, color: '#94a3b8' }}>Kies een emoji</label>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-            {EMOJIS.map(em => (
+            {EMOJIS.map((em) => (
               <button
                 key={em}
                 type="button"
@@ -353,6 +446,7 @@ export default function PlayerScreen({ go }) {
               </button>
             ))}
           </div>
+
           {error && <p style={{ color: '#f87171', marginBottom: 12 }}>{error}</p>}
           <button type="submit" className="btn btn-success">Doe mee</button>
         </form>
@@ -366,6 +460,11 @@ export default function PlayerScreen({ go }) {
         <div className="title" style={{ fontSize: '1.8rem' }}>Lobby</div>
         <div className="card">
           <p style={{ fontSize: '1.3rem', fontWeight: 700 }}>{team?.emoji} {team?.name}</p>
+          {activeMembers.length > 0 && (
+            <p style={{ color: '#cbd5e1', marginTop: 6, fontSize: '0.95rem' }}>
+              Teamleden: {activeMembers.join(', ')}
+            </p>
+          )}
           <p style={{ color: '#94a3b8', marginTop: 8 }}>Wachten tot de host de quiz start...</p>
         </div>
       </div>
@@ -378,6 +477,11 @@ export default function PlayerScreen({ go }) {
         <div className="title" style={{ fontSize: '1.8rem' }}>Einde quiz!</div>
         <div className="card">
           <p style={{ fontSize: '1.4rem', fontWeight: 800 }}>{team?.emoji} {team?.name}</p>
+          {activeMembers.length > 0 && (
+            <p style={{ color: '#cbd5e1', marginTop: 4, fontSize: '0.95rem' }}>
+              {activeMembers.join(', ')}
+            </p>
+          )}
           <p style={{ fontSize: '2rem', color: '#fbbf24', fontWeight: 900, marginTop: 8 }}>{team?.score ?? 0} punten</p>
           <button
             type="button"
@@ -406,7 +510,14 @@ export default function PlayerScreen({ go }) {
   return (
     <div>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12 }}>
-        <strong>{team?.emoji} {team?.name}</strong>
+        <div>
+          <strong>{team?.emoji} {team?.name}</strong>
+          {activeMembers.length > 0 && (
+            <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+              {activeMembers.join(', ')}
+            </div>
+          )}
+        </div>
         <span style={{ color: '#fbbf24', fontWeight: 800 }}>{team?.score ?? 0} pt</span>
       </div>
 
@@ -453,7 +564,7 @@ export default function PlayerScreen({ go }) {
           <button
             type="button"
             className={useJoker ? 'btn btn-warning' : 'btn btn-ghost'}
-            onClick={() => setUseJoker(prev => !prev)}
+            onClick={() => setUseJoker((prev) => !prev)}
             style={{ marginBottom: 12 }}
           >
             {useJoker ? '🃏 Joker staat AAN (+50% vangnet)' : `🃏 Gebruik Joker (${team.jokers} over)`}
@@ -473,7 +584,7 @@ export default function PlayerScreen({ go }) {
             <input
               type={currentQuestion.question_type === 'estimate' ? 'number' : 'text'}
               value={openAnswer}
-              onChange={e => setOpenAnswer(e.target.value)}
+              onChange={(e) => setOpenAnswer(e.target.value)}
               placeholder={currentQuestion.question_type === 'estimate' ? 'Vul een getal in' : 'Typ je antwoord'}
             />
             <button type="button" className="btn btn-success" disabled={submitting} onClick={() => submitAnswer(null)}>
