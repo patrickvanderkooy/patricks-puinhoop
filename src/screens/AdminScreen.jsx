@@ -1015,77 +1015,67 @@ function HostGame({ sessionId, onFinish, onStop }) {
   }
 
   if (showPause) {
-    const sorted = [...teams].sort((a, b) => b.score - a.score);
     return (
-      <div className="podium-overlay" style={{ background: 'rgba(5, 8, 22, 0.97)' }}>
-        <div className="confetti">☕✨🎉</div>
-        <div className="title" style={{ fontSize: '2.5rem' }}>☕ PAUZE</div>
-        <div className="card center" style={{ padding: 20 }}>
-          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700, marginBottom: 8 }}>Even ademhalen!</p>
-          <p style={{ fontSize: '0.95rem', color: '#cbd5e1' }}>
-            Ronde 3 is klaar. Pak een drankje, strek je benen.
-            <br />
-            De quiz gaat verder met <strong>ronde 4 — Muziek</strong>.
-          </p>
+      <div className="center" style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center' }}>
+        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff', marginBottom: 12 }}>
+          ☕ Pauze — Einde ronde 3
         </div>
-        <div className="card">
-          <h3 style={{ fontSize: '1rem', marginBottom: 10 }}>🏆 Tussenstand</h3>
-          {sorted.map((t, i) => (
-            <div
-              key={t.id}
-              className="team-row"
-              style={{
-                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === 1 ? 'linear-gradient(135deg, #cbd5e1, #94a3b8)' : i === 2 ? 'linear-gradient(135deg, #d97706, #b45309)' : undefined,
-                color: i < 3 ? '#0f172a' : undefined,
-                padding: '12px 14px',
-              }}
-            >
-              <span className="team-name">
-                {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
-              </span>
-              <span className="team-score" style={{ color: i < 3 ? '#0f172a' : '#fbbf24' }}>{t.score}</span>
-            </div>
-          ))}
+        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
+          Even drinken bijschenken. De spelers wachten tot jij op start drukt.
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-success"
+            style={{ minWidth: 280 }}
+            onClick={async () => {
+              setShowPause(false);
+              await supabase
+                .from('sessions')
+                .update({ status: 'playing', current_question_index: currentIndex + 1 })
+                .eq('id', sessionId);
+              setCurrentIndex(currentIndex + 1);
+              setQuestion(allQuestions[currentIndex + 1]);
+            }}
+          >
+            ⚡ Start ronde 4 — Muziek!
+          </button>
         </div>
-        <button type="button" className="btn btn-success" onClick={async () => { setShowPause(false); await supabase.from('sessions').update({ status: 'playing', current_question_index: currentIndex + 1 }).eq('id', sessionId); setCurrentIndex(currentIndex + 1); setQuestion(allQuestions[currentIndex + 1]); }}>➡️ Start ronde 4 — Muziek!</button>
       </div>
     );
   }
 
   if (showRoundStatus) {
-    const sorted = [...teams].sort((a, b) => b.score - a.score);
-    const nextRound = (roundJustFinished || 0) + 1;
     return (
-      <div className="podium-overlay">
-        <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2.2rem' }}>🏆 Einde ronde {roundJustFinished}</div>
-        <div className="card center" style={{ padding: 12 }}>
-          <p style={{ fontSize: '0.9rem', color: '#94a3b8' }}>Volgende: ronde {nextRound} — {ROUND_LABELS[nextRound] || ''}</p>
+      <div className="center" style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center' }}>
+        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff', marginBottom: 12 }}>
+          🏁 Einde ronde {roundJustFinished}
         </div>
-        <div className="card">
-          {sorted.map((t, i) => (
-            <div
-              key={t.id}
-              className="team-row"
-              style={{
-                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === 1 ? 'linear-gradient(135deg, #cbd5e1, #94a3b8)' : i === 2 ? 'linear-gradient(135deg, #d97706, #b45309)' : undefined,
-                animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
-                color: i < 3 ? '#0f172a' : undefined,
-                fontSize: '1.05rem',
-                padding: '14px 16px',
-              }}
-            >
-              <span className="team-name" style={{ fontSize: '1.05rem' }}>
-                {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
-              </span>
-              <span className="team-score" style={{ color: i < 3 ? '#0f172a' : '#fbbf24', fontSize: '1.5rem' }}>{t.score}</span>
-            </div>
-          ))}
+        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
+          Volgende: ronde {nextRound}. De spelers wachten op jouw startknop.
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-success"
+            style={{ minWidth: 280 }}
+            onClick={async () => {
+              setShowRoundStatus(false);
+              await supabase
+                .from('sessions')
+                .update({ status: 'playing', current_question_index: next })
+                .eq('id', sessionId);
+              setCurrentIndex(next);
+              setQuestion(allQuestions[next]);
+            }}
+          >
+            ⚡ Start ronde {nextRound}!
+          </button>
         </div>
-        <button type="button" className="btn btn-success" onClick={async () => { setShowRoundStatus(false); await supabase.from('sessions').update({ status: 'playing', current_question_index: currentIndex + 1 }).eq('id', sessionId); setCurrentIndex(currentIndex + 1); setQuestion(allQuestions[currentIndex + 1]); }}>➡️ Start ronde {nextRound}!</button>
       </div>
     );
   }
+
 
   if (showMilestone) {
     return (
