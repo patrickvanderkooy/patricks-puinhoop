@@ -3,11 +3,11 @@ import { supabase } from '../supabase';
 import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause, playDrumroll } from '../sounds';
 
 const ROUND_LABELS = {
-  1: 'Familieronde',
-  2: 'Natuur NL',
-  3: 'Puinhoop-Schattingen',
-  4: 'Muziek',
-  5: "BN'ers",
+  1: 'Opening',
+  2: 'Gevarieerd',
+  3: 'Schattingen & Durf',
+  4: 'Audio & Specials',
+  5: 'Eindsprint',
 };
 
 function shuffleWithCorrectIndex(options = [], correctIndex = 0) {
@@ -1092,11 +1092,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
     : null;
 
   const roundColors = {
-    1: { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.5)', emoji: '👨‍👩‍👧' },
-    2: { bg: 'rgba(34, 197, 94, 0.15)', border: 'rgba(34, 197, 94, 0.5)', emoji: '🌿' },
-    3: { bg: 'rgba(249, 115, 22, 0.15)', border: 'rgba(249, 115, 22, 0.5)', emoji: '🤪' },
-    4: { bg: 'rgba(168, 85, 247, 0.15)', border: 'rgba(168, 85, 247, 0.5)', emoji: '🎵' },
-    5: { bg: 'rgba(236, 72, 153, 0.15)', border: 'rgba(236, 72, 153, 0.5)', emoji: '📸' },
+    1: { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.5)', emoji: '1️⃣' },
+    2: { bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.5)', emoji: '2️⃣' },
+    3: { bg: 'rgba(249, 115, 22, 0.15)', border: 'rgba(249, 115, 22, 0.5)', emoji: '3️⃣' },
+    4: { bg: 'rgba(168, 85, 247, 0.15)', border: 'rgba(168, 85, 247, 0.5)', emoji: '4️⃣' },
+    5: { bg: 'rgba(236, 72, 153, 0.15)', border: 'rgba(236, 72, 153, 0.5)', emoji: '5️⃣' },
   };
   const roundColor = roundColors[question.round_number] || roundColors[1];
 
