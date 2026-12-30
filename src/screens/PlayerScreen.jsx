@@ -482,17 +482,24 @@ export default function PlayerScreen({ go }) {
 
   if (step === 'round_end') {
     return (
-      <div className="center">
-        <div className="title" style={{ fontSize: '1.8rem' }}>Einde ronde</div>
-        <div className="card">
-          <p style={{ fontSize: '1.3rem', fontWeight: 700 }}>{team?.emoji} {team?.name}</p>
-          <p style={{ fontSize: '1.6rem', color: '#fbbf24', fontWeight: 800, marginTop: 8 }}>
-            {team?.score ?? 0} punten
-          </p>
-          <p style={{ color: '#94a3b8', marginTop: 8 }}>
-            Even wachten tot de host de volgende ronde start...
-          </p>
-        </div>
+      <div
+        style={{
+          minHeight: '70vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+          textAlign: 'center',
+          color: '#f8fafc',
+        }}
+      >
+        <h2 style={{ fontSize: '2rem', fontWeight: 900, margin: '0 0 10px 0', color: '#ffffff' }}>
+          ☕ Even pauze
+        </h2>
+        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', margin: 0 }}>
+          De ronde is voorbij. Wacht tot de host de volgende ronde start.
+        </p>
       </div>
     );
   }
