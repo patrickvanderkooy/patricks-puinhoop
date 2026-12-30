@@ -831,8 +831,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [timeExpired, setTimeExpired] = useState(false);
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
-  const [showSpotifyPlayer, setShowSpotifyPlayer] = useState(false);
   const [revealSpotifyInfo, setRevealSpotifyInfo] = useState(false);
+  const [explanationZoomed, setExplanationZoomed] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
   const previousLeaderRef = useRef(null);
@@ -889,8 +889,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setAnswers([]);
-    setShowSpotifyPlayer(false);
     setRevealSpotifyInfo(false);
+    setExplanationZoomed(false);
   }, [question?.id]);
 
   useEffect(() => {
@@ -946,8 +946,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setTimerRunning(false);
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
-    setShowSpotifyPlayer(false);
     setRevealSpotifyInfo(false);
+    setExplanationZoomed(false);
 
     const next = currentIndex + 1;
     if (!allQuestions || next >= allQuestions.length) {
@@ -1184,74 +1184,73 @@ function HostGame({ sessionId, onFinish, onStop }) {
             {question.spotify_track_id && (
               <div
                 style={{
+                  position: 'relative',
                   borderRadius: 12,
                   marginBottom: 10,
-                  background: 'linear-gradient(135deg, rgba(30, 215, 96, 0.15), rgba(30, 185, 84, 0.08))',
+                  overflow: 'hidden',
                   border: '1px solid rgba(30, 215, 96, 0.4)',
-                  padding: 16,
-                  textAlign: 'center',
+                  background: '#0f172a',
                 }}
               >
-                {!showSpotifyPlayer ? (
-                  <>
-                    <p style={{ fontSize: '1.6rem', marginBottom: 6 }}>🎵</p>
-                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>Blind muziekfragment — titel en artiest blijven verborgen</p>
-                    <button
-                      type="button"
-                      className="btn btn-success"
-                      onClick={() => setShowSpotifyPlayer(true)}
-                      style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}
-                    >
-                      ▶️ Start blind fragment
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p style={{ fontSize: '1.4rem', marginBottom: 4 }}>🎵</p>
-                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
-                      {revealSpotifyInfo ? 'Nummer onthuld' : 'Blind muziekfragment actief (info verborgen)'}
-                    </p>
-                    <div
-                      style={{
-                        opacity: revealSpotifyInfo ? 1 : 0,
-                        height: revealSpotifyInfo ? 110 : 1,
-                        overflow: 'hidden',
-                        pointerEvents: revealSpotifyInfo ? 'auto' : 'none',
-                        marginTop: revealSpotifyInfo ? 10 : 0,
-                        transition: 'opacity 0.2s ease',
-                      }}
-                    >
-                      <iframe
-                        src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                        width="100%"
-                        height="110"
-                        frameBorder="0"
-                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                        loading="lazy"
-                        style={{ borderRadius: 12 }}
-                      />
+                <iframe
+                  src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
+                  width="100%"
+                  height="152"
+                  frameBorder="0"
+                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                  loading="lazy"
+                  style={{ display: 'block', borderRadius: 12 }}
+                />
+
+                {!revealSpotifyInfo && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 52,
+                      background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.99), rgba(20, 83, 45, 0.98))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      padding: 12,
+                      textAlign: 'center',
+                      zIndex: 2,
+                    }}
+                  >
+                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#34d399' }}>
+                      🎧 Blind muziekfragment
                     </div>
-                    {canRevealSpotify && !revealSpotifyInfo && (
+                    <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
+                      Druk onderaan op Play om te starten
+                    </div>
+                    {canRevealSpotify && (
                       <button
                         type="button"
                         className="btn btn-warning"
                         onClick={() => setRevealSpotifyInfo(true)}
-                        style={{ width: 'auto', padding: '10px 20px', fontSize: '0.9rem', marginTop: 10, marginBottom: 0 }}
+                        style={{ width: 'auto', padding: '6px 14px', fontSize: '0.8rem', marginTop: 4, marginBottom: 0 }}
                       >
                         🔓 Onthul nummer
                       </button>
                     )}
-                    {revealSpotifyInfo && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        onClick={() => setRevealSpotifyInfo(false)}
-                        style={{ width: 'auto', padding: '8px 16px', fontSize: '0.8rem', marginTop: 8, marginBottom: 0 }}
-                      >
-                        🙈 Verberg weer
-                      </button>
-                    )}
-                  </>
+                  </div>
+                )}
+
+                {revealSpotifyInfo && (
+                  <div style={{ textAlign: 'center', padding: '6px 0' }}>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => setRevealSpotifyInfo(false)}
+                      style={{ width: 'auto', padding: '4px 12px', fontSize: '0.75rem', marginBottom: 0 }}
+                    >
+                      🙈 Verberg weer
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -1292,11 +1291,40 @@ function HostGame({ sessionId, onFinish, onStop }) {
                   <p style={{ fontSize: '0.85rem', marginTop: 6, color: '#e9d5ff' }}>💡 {question.explanation}</p>
                 )}
                 {question.explanation_image_url && (
-                  <img
-                    src={question.explanation_image_url}
-                    alt="uitleg"
-                    style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8, marginTop: 10 }}
-                  />
+                  <div style={{ marginTop: 10 }}>
+                    <div
+                      style={{
+                        overflow: 'hidden',
+                        borderRadius: 8,
+                        maxHeight: explanationZoomed ? 460 : 280,
+                        cursor: explanationZoomed ? 'zoom-out' : 'zoom-in',
+                        background: 'rgba(15, 23, 42, 0.6)',
+                      }}
+                      onClick={() => setExplanationZoomed(prev => !prev)}
+                      title="Klik om te zoomen"
+                    >
+                      <img
+                        src={question.explanation_image_url}
+                        alt="uitleg"
+                        style={{
+                          width: '100%',
+                          maxHeight: explanationZoomed ? 460 : 280,
+                          objectFit: 'contain',
+                          transform: explanationZoomed ? 'scale(1.8)' : 'scale(1)',
+                          transformOrigin: 'center center',
+                          transition: 'transform 0.25s ease, max-height 0.25s ease',
+                        }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ width: 'auto', padding: '4px 10px', fontSize: '0.75rem', marginTop: 6, marginBottom: 0 }}
+                      onClick={() => setExplanationZoomed(prev => !prev)}
+                    >
+                      {explanationZoomed ? '🔎 Verkleinen' : '🔍 Vergroot antwoordfoto'}
+                    </button>
+                  </div>
                 )}
               </div>
             )}
