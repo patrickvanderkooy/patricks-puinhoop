@@ -1,4 +1,4 @@
-?import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause, playDrumroll } from '../sounds';
 
