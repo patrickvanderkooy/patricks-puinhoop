@@ -1053,7 +1053,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
           🏁 Einde ronde {roundJustFinished}
         </div>
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
-          Volgende: ronde {nextRound}. De spelers wachten op jouw startknop.
+          De spelers wachten op jouw startknop.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
@@ -1071,7 +1071,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
               setQuestion(allQuestions[nextIdx]);
             }}
           >
-            ⚡ Start ronde {nextRound}!
+            ⚡ Start volgende ronde!
           </button>
         </div>
       </div>
@@ -1081,28 +1081,23 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
   if (showMilestone) {
     return (
-      <div className="podium-overlay">
-        <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff' }}>☕ Pauze na vraag {currentIndex}</div>
-        <div className="card">
-          {teams.map((t, i) => (
-            <div
-              key={t.id}
-              className="team-row"
-              style={{
-                background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === teams.length - 1 && teams.length > 1 ? 'linear-gradient(135deg, #7f1d1d, #991b1b)' : undefined,
-                animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
-                color: i === 0 || i === teams.length - 1 ? '#f1f5f9' : undefined,
-              }}
-            >
-              <span className="team-name">
-                {i === 0 ? '👑' : i === teams.length - 1 && teams.length > 1 ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
-              </span>
-              <span className="team-score" style={{ color: i === 0 || i === teams.length - 1 ? '#f1f5f9' : '#fbbf24' }}>{t.score}</span>
-            </div>
-          ))}
+      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
+        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
+          ☕ Pauze na vraag {currentIndex}
         </div>
-        <button type="button" className="btn btn-success" onClick={() => setShowMilestone(false)}>➡️ Verder met de quiz</button>
+        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
+          Even rust. Druk hieronder om verder te gaan.
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            className="btn btn-success"
+            style={{ minWidth: 280 }}
+            onClick={() => setShowMilestone(false)}
+          >
+            ➡️ Verder met de quiz
+          </button>
+        </div>
       </div>
     );
   }
