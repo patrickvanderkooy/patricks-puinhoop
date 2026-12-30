@@ -1083,7 +1083,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
     return (
       <div className="podium-overlay">
         <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2.2rem' }}>🏆 Tussenstand na vraag {currentIndex}</div>
+        <div className="title" style={{ fontSize: '2.2rem', color: '#ffffff' }}>☕ Pauze na vraag {currentIndex}</div>
         <div className="card">
           {teams.map((t, i) => (
             <div
@@ -1378,32 +1378,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
             )}
           </div>
 
-          <div className="card" style={{ padding: 14 }}>
-            <h3 style={{ fontSize: '0.85rem', marginBottom: 8 }}>🏆 Scorebord</h3>
-            {teams.map((t, i) => {
-              const isLeader = i === 0;
-              const isLast = i === teams.length - 1 && teams.length > 1;
-              return (
-                <div
-                  key={t.id}
-                  className="team-row"
-                  style={{
-                    padding: '8px 10px',
-                    marginBottom: 4,
-                    background: isLeader ? 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.15))' : isLast ? 'linear-gradient(135deg, rgba(127, 29, 29, 0.4), rgba(153, 27, 27, 0.2))' : undefined,
-                    border: isLeader ? '1px solid #fbbf24' : isLast ? '1px solid #7f1d1d' : undefined,
-                  }}
-                >
-                  <span className="team-name" style={{ fontSize: '0.85rem' }}>
-                    {isLeader ? '👑' : isLast ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
-                    {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
-                    {t.jokers > 0 && <span style={{ color: '#fbbf24', marginLeft: 4 }}>🃏</span>}
-                  </span>
-                  <span className="team-score" style={{ fontSize: '1.1rem' }}>{t.score}</span>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </div>
     </div>
