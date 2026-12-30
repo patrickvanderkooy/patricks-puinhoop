@@ -6,11 +6,11 @@ const STORAGE_KEY = 'puinhoop_player_session';
 const MAX_MEMBERS = 4;
 
 const ROUND_LABELS = {
-  1: 'Familieronde',
-  2: 'Natuur NL',
-  3: 'Puinhoop-Schattingen',
-  4: 'Muziek',
-  5: "BN'ers",
+  1: 'Opening',
+  2: 'Gevarieerd',
+  3: 'Schattingen & Durf',
+  4: 'Audio & Specials',
+  5: 'Eindsprint',
 };
 
 const EMOJIS = ['🦊', '🦁', '🐼', '🐸', '🐙', '🦄', '🦖', '🍕', '🍻', '⚡', '🎯', '👑'];
@@ -36,12 +36,16 @@ export default function PlayerScreen({ go }) {
   const [selectedOption, setSelectedOption] = useState(null);
   const [openAnswer, setOpenAnswer] = useState('');
   const [submittedAnswer, setSubmittedAnswer] = useState(null);
+  const [revealResult, setRevealResult] = useState(false);
+  const [progress, setProgress] = useState({ answered: 0, total: 0 });
+  const [lastRevealedAnswer, setLastRevealedAnswer] = useState(null);
   const [useJoker, setUseJoker] = useState(false);
   const [error, setError] = useState('');
   const [syncError, setSyncError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const questionStartRef = useRef(Date.now());
   const lastQuestionIdRef = useRef(null);
+  const playedRevealForQuestionRef = useRef(null);
 
   const updateMember = (index, value) => {
     setMembers((prev) => prev.map((m, i) => (i === index ? value : m)));
@@ -64,11 +68,13 @@ export default function PlayerScreen({ go }) {
     const nextIndex = sess.current_question_index ?? -1;
 
     if (status === 'finished') {
+      setRevealResult(true);
       setStep('finished');
       return;
     }
 
     if (status === 'paused' || status === 'round_end' || status === 'intermission') {
+      setRevealResult(true);
       setStep('round_end');
       return;
     }
@@ -81,9 +87,14 @@ export default function PlayerScreen({ go }) {
 
     setCurrentIndex((prevIndex) => {
       if (prevIndex !== nextIndex) {
+        setSubmittedAnswer((prevAns) => {
+          if (prevAns) setLastRevealedAnswer(prevAns);
+          return null;
+        });
+        setRevealResult(false);
+        setProgress({ answered: 0, total: 0 });
         setSelectedOption(null);
         setOpenAnswer('');
-        setSubmittedAnswer(null);
         setUseJoker(false);
         setSyncError('');
         questionStartRef.current = Date.now();
@@ -96,7 +107,6 @@ export default function PlayerScreen({ go }) {
     }
   };
 
-  // Reconnect bij refresh
   useEffect(() => {
     let active = true;
     (async () => {
@@ -139,7 +149,9 @@ export default function PlayerScreen({ go }) {
     return () => { active = false; };
   }, []);
 
-  // Poll sessie & teamstatus tijdens lobby/rondepauze/spel
+  const currentQuestion =
+    currentIndex >= 0 && currentIndex < questions.length ? questions[currentIndex] : null;
+
   useEffect(() => {
     if (!session?.id || !team?.id || step === 'join') return;
     let cancelled = false;
@@ -159,15 +171,31 @@ export default function PlayerScreen({ go }) {
       if (cancelled) return;
       if (tm) setTeam((prev) => ({ ...prev, ...tm }));
       if (sess) applySessionState(sess);
+
+      const activeQuestionId = currentQuestion?.id;
+      if (sess?.status === 'playing' && activeQuestionId) {
+        const [{ data: teamRows }, { data: ansRows }] = await Promise.all([
+          supabase.from('teams').select('id').eq('session_id', session.id),
+          supabase
+            .from('answers')
+            .select('team_id')
+            .eq('session_id', session.id)
+            .eq('question_id', activeQuestionId),
+        ]);
+        if (cancelled) return;
+        const total = teamRows?.length || 0;
+        const answered = ansRows?.length || 0;
+        setProgress({ answered, total });
+        if (total > 0 && answered >= total) {
+          setRevealResult(true);
+        }
+      }
     };
 
     poll();
     const interval = setInterval(poll, 1500);
     return () => { cancelled = true; clearInterval(interval); };
-  }, [session?.id, team?.id, step]);
-
-  const currentQuestion =
-    currentIndex >= 0 && currentIndex < questions.length ? questions[currentIndex] : null;
+  }, [session?.id, team?.id, step, currentQuestion?.id]);
 
   useEffect(() => {
     if (currentQuestion?.id && currentQuestion.id !== lastQuestionIdRef.current) {
@@ -176,7 +204,6 @@ export default function PlayerScreen({ go }) {
     }
   }, [currentQuestion?.id]);
 
-  // Haal bestaand antwoord op voor huidige vraag (bijv. na reconnect)
   useEffect(() => {
     if (!session?.id || !team?.id || !currentQuestion?.id) return;
     let active = true;
@@ -188,10 +215,28 @@ export default function PlayerScreen({ go }) {
         .eq('team_id', team.id)
         .eq('question_id', currentQuestion.id)
         .maybeSingle();
-      if (active && data) setSubmittedAnswer(data);
+      if (active && data) {
+        setSubmittedAnswer(data);
+        setLastRevealedAnswer(data);
+      }
     })();
     return () => { active = false; };
   }, [session?.id, team?.id, currentQuestion?.id]);
+
+  useEffect(() => {
+    if (!revealResult || !submittedAnswer || !currentQuestion?.id) return;
+    if (playedRevealForQuestionRef.current === currentQuestion.id) return;
+    playedRevealForQuestionRef.current = currentQuestion.id;
+
+    if (submittedAnswer.is_correct && submittedAnswer.points_earned > 0) {
+      if (submittedAnswer.speed_bonus_pct >= 35) playStreak();
+      else playCorrect();
+    } else if (submittedAnswer.points_earned > 0) {
+      playJoker();
+    } else {
+      playWrong();
+    }
+  }, [revealResult, submittedAnswer, currentQuestion?.id]);
 
   const joinGame = async (e) => {
     e.preventDefault();
@@ -371,12 +416,23 @@ export default function PlayerScreen({ go }) {
       setTeam((prev) => ({ ...prev, ...updatedTeam }));
     }
 
-    if (jokerActive) playJoker();
-    else if (isCorrect && nextStreak >= 3) playStreak();
-    else if (isCorrect) playCorrect();
-    else playWrong();
+    const finalAns = savedAns || answerPayload;
+    setSubmittedAnswer(finalAns);
+    setLastRevealedAnswer(finalAns);
 
-    setSubmittedAnswer(savedAns || answerPayload);
+    // Check direct of dit het allerlaatste antwoord was
+    const [{ data: teamRows }, { data: ansRows }] = await Promise.all([
+      supabase.from('teams').select('id').eq('session_id', session.id),
+      supabase
+        .from('answers')
+        .select('team_id')
+        .eq('session_id', session.id)
+        .eq('question_id', currentQuestion.id),
+    ]);
+    const total = teamRows?.length || 0;
+    const answered = ansRows?.length || 0;
+    setProgress({ answered, total });
+    setRevealResult(total > 0 && answered >= total);
     setSubmitting(false);
   };
 
@@ -500,6 +556,14 @@ export default function PlayerScreen({ go }) {
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', margin: 0 }}>
           De ronde is voorbij. Wacht tot de host de volgende ronde start.
         </p>
+        {lastRevealedAnswer && (
+          <div className="card" style={{ marginTop: 20, maxWidth: 420, width: '100%' }}>
+            <p style={{ fontSize: '0.9rem', color: '#94a3b8', marginBottom: 6 }}>Laatste ingevulde antwoord</p>
+            <p style={{ fontWeight: 800, color: lastRevealedAnswer.is_correct ? '#34d399' : '#f87171' }}>
+              {lastRevealedAnswer.is_correct ? '✅ Goed!' : '❌ Helaas!'} (+{lastRevealedAnswer.points_earned} pt)
+            </p>
+          </div>
+        )}
       </div>
     );
   }
@@ -551,7 +615,9 @@ export default function PlayerScreen({ go }) {
             </div>
           )}
         </div>
-        <span style={{ color: '#fbbf24', fontWeight: 800 }}>{team?.score ?? 0} pt</span>
+        <span style={{ color: revealResult ? '#fbbf24' : '#94a3b8', fontWeight: 800, fontSize: '0.95rem' }}>
+          {revealResult ? `${team?.score ?? 0} pt` : 'Score verborgen'}
+        </span>
       </div>
 
       <div className="card">
@@ -605,13 +671,29 @@ export default function PlayerScreen({ go }) {
         )}
 
         {submittedAnswer ? (
-          <div className="center" style={{ padding: 14 }}>
-            <p style={{ fontSize: '1.2rem', fontWeight: 800, color: submittedAnswer.is_correct ? '#34d399' : '#f87171' }}>
-              {submittedAnswer.is_correct ? '✅ Goed!' : '❌ Helaas!'}
-            </p>
-            <p style={{ color: '#fbbf24', marginTop: 6 }}>+{submittedAnswer.points_earned} punten</p>
-            <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: 8 }}>Wachten op de rest...</p>
-          </div>
+          revealResult ? (
+            <div className="center" style={{ padding: 14 }}>
+              <p style={{ fontSize: '1.25rem', fontWeight: 800, color: submittedAnswer.is_correct ? '#34d399' : '#f87171' }}>
+                {submittedAnswer.is_correct ? '✅ Goed!' : '❌ Helaas!'}
+              </p>
+              <p style={{ color: '#fbbf24', marginTop: 6, fontWeight: 700 }}>
+                +{submittedAnswer.points_earned} punten
+              </p>
+              <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: 8 }}>
+                Iedereen heeft geantwoord — wacht op de host voor de volgende vraag.
+              </p>
+            </div>
+          ) : (
+            <div className="center" style={{ padding: 18 }}>
+              <p style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fbbf24' }}>
+                🔒 Antwoord ontvangen!
+              </p>
+              <p style={{ color: '#cbd5e1', fontSize: '0.95rem', marginTop: 8 }}>
+                Wachten tot de rest heeft gedrukt
+                {progress.total > 0 ? ` (${progress.answered}/${progress.total})` : ''}...
+              </p>
+            </div>
+          )
         ) : currentQuestion.question_type === 'estimate' || currentQuestion.question_type === 'open' ? (
           <div>
             <input
