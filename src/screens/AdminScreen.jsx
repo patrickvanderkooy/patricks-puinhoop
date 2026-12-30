@@ -4,27 +4,31 @@ import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause, p
 
 export default function AdminScreen({ go }) {
   const [mode, setMode] = useState('menu');
-  if (mode === 'menu') return (
-    <div>
-      <button className="btn btn-ghost" onClick={() => go('home')}>← Terug</button>
-      <div className="title" style={{ fontSize: '1.8rem' }}>Beheerder</div>
-      <div className="card">
-        <h2>🎬 Host een quiz</h2>
-        <p style={{ color: '#94a3b8', marginBottom: 16 }}>Kies een quiz en start een sessie</p>
-        <button className="btn btn-primary" onClick={() => setMode('host')}>Host een quiz</button>
+
+  if (mode === 'menu') {
+    return (
+      <div>
+        <button type="button" className="btn btn-ghost" onClick={() => go('home')}>← Terug</button>
+        <div className="title" style={{ fontSize: '1.8rem' }}>Beheerder</div>
+        <div className="card">
+          <h2>🎬 Host een quiz</h2>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Kies een quiz en start een sessie</p>
+          <button type="button" className="btn btn-primary" onClick={() => setMode('host')}>Host een quiz</button>
+        </div>
+        <div className="card">
+          <h2>✏️ Quizzen beheren</h2>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto&apos;s, muziek</p>
+          <button type="button" className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
+        </div>
+        <div className="card">
+          <h2>➕ Nieuwe quiz maken</h2>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Nieuwe quiz bouwen</p>
+          <button type="button" className="btn btn-success" onClick={() => setMode('create')}>Quiz maken</button>
+        </div>
       </div>
-      <div className="card">
-        <h2>✏️ Quizzen beheren</h2>
-        <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto's, muziek</p>
-        <button className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
-      </div>
-      <div className="card">
-        <h2>➕ Nieuwe quiz maken</h2>
-        <p style={{ color: '#94a3b8', marginBottom: 16 }}>Nieuwe quiz bouwen</p>
-        <button className="btn btn-success" onClick={() => setMode('create')}>Quiz maken</button>
-      </div>
-    </div>
-  );
+    );
+  }
+
   if (mode === 'host') return <HostChooseQuiz onBack={() => setMode('menu')} />;
   if (mode === 'create') return <CreateQuizScreen onBack={() => setMode('menu')} />;
   if (mode === 'manage') return <ManageQuizList onBack={() => setMode('menu')} />;
@@ -34,26 +38,45 @@ function ManageQuizList({ onBack }) {
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedQuiz, setSelectedQuiz] = useState(null);
+
   useEffect(() => {
+    let active = true;
     (async () => {
       const { data } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
-      setQuizzes(data || []); setLoading(false);
+      if (active) {
+        setQuizzes(data || []);
+        setLoading(false);
+      }
     })();
+    return () => { active = false; };
   }, []);
+
   if (selectedQuiz) return <EditQuizScreen quiz={selectedQuiz} onBack={() => setSelectedQuiz(null)} />;
+
   return (
     <div>
-      <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
+      <button type="button" className="btn btn-ghost" onClick={onBack}>← Terug</button>
       <div className="title" style={{ fontSize: '1.8rem' }}>Quizzen beheren</div>
-      {loading ? <div className="card center">Laden...</div>
-        : quizzes.length === 0 ? <div className="card center">Nog geen quizzen.</div>
-        : quizzes.map(q => (
+      {loading ? (
+        <div className="card center">Laden...</div>
+      ) : quizzes.length === 0 ? (
+        <div className="card center">Nog geen quizzen.</div>
+      ) : (
+        quizzes.map(q => (
           <div key={q.id} className="card" onClick={() => setSelectedQuiz(q)}>
             <h3>{q.title}</h3>
             <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>{q.description || 'Geen beschrijving'}</p>
-            <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => setSelectedQuiz(q)}>✏️ Vragen aanpassen</button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ marginTop: 12 }}
+              onClick={(e) => { e.stopPropagation(); setSelectedQuiz(q); }}
+            >
+              ✏️ Vragen aanpassen
+            </button>
           </div>
-        ))}
+        ))
+      )}
     </div>
   );
 }
@@ -68,23 +91,33 @@ function EditQuizScreen({ quiz, onBack }) {
   const load = async () => {
     setLoading(true);
     const { data } = await supabase.from('questions').select('*').eq('quiz_id', quiz.id).order('position');
-    setQuestions(data || []); setLoading(false);
+    setQuestions(data || []);
+    setLoading(false);
   };
+
   useEffect(() => { load(); }, [quiz.id]);
 
-  if (editing) return (
-    <EditQuestionScreen question={editing} quizId={quiz.id}
-      onDone={() => { setEditing(null); load(); }} onCancel={() => setEditing(null)} />
-  );
+  if (editing) {
+    return (
+      <EditQuestionScreen
+        question={editing}
+        quizId={quiz.id}
+        onDone={() => { setEditing(null); load(); }}
+        onCancel={() => setEditing(null)}
+      />
+    );
+  }
 
   const deleteQuestion = async (q) => {
     if (!confirm('Vraag verwijderen?')) return;
-    await supabase.from('questions').delete().eq('id', q.id); load();
+    const { error } = await supabase.from('questions').delete().eq('id', q.id);
+    if (error) { alert('Fout bij verwijderen: ' + error.message); return; }
+    load();
   };
 
   const jumpToQuestion = () => {
     const num = parseInt(jumpTo, 10);
-    if (isNaN(num) || num < 1 || num > questions.length) {
+    if (Number.isNaN(num) || num < 1 || num > questions.length) {
       alert(`Vul een nummer tussen 1 en ${questions.length} in`);
       return;
     }
@@ -100,26 +133,37 @@ function EditQuizScreen({ quiz, onBack }) {
 
   return (
     <div>
-      <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
+      <button type="button" className="btn btn-ghost" onClick={onBack}>← Terug</button>
       <div className="title" style={{ fontSize: '1.8rem' }}>{quiz.title}</div>
 
       {questions.length > 0 && (
-        <div className="card" style={{
-          background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.2))',
-          border: '1px solid rgba(168, 85, 247, 0.5)',
-          padding: 14, marginBottom: 14,
-        }}>
+        <div
+          className="card"
+          style={{
+            background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.2))',
+            border: '1px solid rgba(168, 85, 247, 0.5)',
+            padding: 14,
+            marginBottom: 14,
+          }}
+        >
           <h3 style={{ fontSize: '0.95rem', marginBottom: 10 }}>🔍 Snel naar vraag</h3>
           <div className="row" style={{ marginBottom: 0 }}>
-            <input type="number" min="1" max={questions.length}
+            <input
+              type="number"
+              min="1"
+              max={questions.length}
               placeholder={`1 - ${questions.length}`}
               value={jumpTo}
               onChange={e => setJumpTo(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') jumpToQuestion(); }}
               style={{ flex: 1, marginBottom: 0, fontSize: '1.1rem', fontWeight: 700, textAlign: 'center' }}
             />
-            <button className="btn btn-primary" onClick={jumpToQuestion}
-              style={{ width: 'auto', padding: '12px 20px', marginBottom: 0, fontSize: '0.95rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={jumpToQuestion}
+              style={{ width: 'auto', padding: '12px 20px', marginBottom: 0, fontSize: '0.95rem' }}
+            >
               ➡️ Ga
             </button>
           </div>
@@ -129,58 +173,107 @@ function EditQuizScreen({ quiz, onBack }) {
         </div>
       )}
 
-      {loading ? <div className="card center">Laden...</div>
-        : questions.length === 0 ? <div className="card center">Geen vragen.</div>
-        : questions.map((q, i) => (
-          <div key={q.id} ref={el => questionRefs.current[q.id] = el} className="card" style={{ transition: 'box-shadow 0.3s ease' }}>
+      {loading ? (
+        <div className="card center">Laden...</div>
+      ) : questions.length === 0 ? (
+        <div className="card center">Geen vragen.</div>
+      ) : (
+        questions.map((q, i) => (
+          <div key={q.id} ref={el => { questionRefs.current[q.id] = el; }} className="card" style={{ transition: 'box-shadow 0.3s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <div style={{ flex: 1 }}>
                 <h3 style={{ marginBottom: 4 }}>{q.round_name ? `[${q.round_name}] ` : ''}#{i + 1}</h3>
                 <p style={{ fontSize: '0.9rem', marginBottom: 6 }}>{q.question_text}</p>
                 <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
                   {q.points} pts · {q.time_limit_sec}s · {q.question_type}
-                  {q.image_url && ' · 📸'}{q.audio_url && ' · 🎵'}{q.explanation && ' · 💡'}{q.spotify_track_id && ' · 🎧'}
+                  {q.image_url && ' · 📸'}
+                  {q.explanation_image_url && ' · 🖼️💡'}
+                  {q.audio_url && ' · 🎵'}
+                  {q.explanation && ' · 💡'}
+                  {q.spotify_track_id && ' · 🎧'}
                   {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <button className="btn btn-primary" style={{ width: 'auto', padding: '8px 12px', marginBottom: 0 }}
-                  onClick={() => setEditing(q)}>✏️</button>
-                <button className="btn btn-danger" style={{ width: 'auto', padding: '8px 12px', marginBottom: 0 }}
-                  onClick={() => deleteQuestion(q)}>🗑️</button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: 'auto', padding: '8px 12px', marginBottom: 0 }}
+                  onClick={() => setEditing(q)}
+                >
+                  ✏️
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  style={{ width: 'auto', padding: '8px 12px', marginBottom: 0 }}
+                  onClick={() => deleteQuestion(q)}
+                >
+                  🗑️
+                </button>
               </div>
             </div>
           </div>
-        ))}
+        ))
+      )}
     </div>
   );
 }
 
-function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
+function EditQuestionScreen({ question, onDone, onCancel }) {
   const [qText, setQText] = useState(question.question_text || '');
   const [qType, setQType] = useState(question.question_type || 'multiple_choice');
   const [opts, setOpts] = useState(question.options && question.options.length === 4 ? question.options : ['', '', '', '']);
   const [correct, setCorrect] = useState(question.correct_index || 0);
   const [correctOpen, setCorrectOpen] = useState(question.correct_answer || '');
-  const [correctValue, setCorrectValue] = useState(question.correct_value || '');
-  const [tolerancePct, setTolerancePct] = useState(question.tolerance_pct || 10);
+  const [correctValue, setCorrectValue] = useState(question.correct_value ?? '');
+  const [tolerancePct, setTolerancePct] = useState(question.tolerance_pct ?? 10);
   const [points, setPoints] = useState(question.points || 100);
   const [time, setTime] = useState(question.time_limit_sec || 20);
   const [explanation, setExplanation] = useState(question.explanation || '');
+  const [explanationImageUrl, setExplanationImageUrl] = useState(question.explanation_image_url || '');
+  const [explanationImageFile, setExplanationImageFile] = useState(null);
   const [imageUrl, setImageUrl] = useState(question.image_url || '');
   const [imageZoom, setImageZoom] = useState(question.image_zoom || 0);
   const [imageOffsetX, setImageOffsetX] = useState(question.image_offset_x || 0);
   const [imageOffsetY, setImageOffsetY] = useState(question.image_offset_y || 0);
   const [audioUrl, setAudioUrl] = useState(question.audio_url || '');
-  const [spotifyUrl, setSpotifyUrl] = useState(question.spotify_track_id ? `https://open.spotify.com/track/${question.spotify_track_id}` : '');
+  const [spotifyUrl, setSpotifyUrl] = useState(
+    question.spotify_track_id ? `https://open.spotify.com/track/${question.spotify_track_id}` : ''
+  );
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [showTest, setShowTest] = useState(false);
 
+  const [previewImg, setPreviewImg] = useState(imageUrl);
+  const [previewExplanationImg, setPreviewExplanationImg] = useState(explanationImageUrl);
+  const [previewAud, setPreviewAud] = useState(audioUrl);
+
+  useEffect(() => {
+    if (!imageFile) { setPreviewImg(imageUrl); return; }
+    const url = URL.createObjectURL(imageFile);
+    setPreviewImg(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile, imageUrl]);
+
+  useEffect(() => {
+    if (!explanationImageFile) { setPreviewExplanationImg(explanationImageUrl); return; }
+    const url = URL.createObjectURL(explanationImageFile);
+    setPreviewExplanationImg(url);
+    return () => URL.revokeObjectURL(url);
+  }, [explanationImageFile, explanationImageUrl]);
+
+  useEffect(() => {
+    if (!audioFile) { setPreviewAud(audioUrl); return; }
+    const url = URL.createObjectURL(audioFile);
+    setPreviewAud(url);
+    return () => URL.revokeObjectURL(url);
+  }, [audioFile, audioUrl]);
+
   const uploadFile = async (file, bucket) => {
     const ext = file.name.split('.').pop() || 'bin';
-    const fileName = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`;
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}.${ext}`;
     const { error } = await supabase.storage.from(bucket).upload(fileName, file);
     if (error) throw error;
     return supabase.storage.from(bucket).getPublicUrl(fileName).data.publicUrl;
@@ -196,38 +289,65 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
     if (!qText.trim()) { alert('Vul een vraag in'); return; }
     setSaving(true);
     try {
-      let newImageUrl = imageUrl; let newAudioUrl = audioUrl;
+      let newImageUrl = imageUrl;
+      let newAudioUrl = audioUrl;
+      let newExplanationImageUrl = explanationImageUrl;
+
       if (imageFile) newImageUrl = await uploadFile(imageFile, 'quiz-images');
+      if (explanationImageFile) newExplanationImageUrl = await uploadFile(explanationImageFile, 'quiz-images');
       if (audioFile) newAudioUrl = await uploadFile(audioFile, 'quiz-audio');
 
+      const parsedEstimate = parseFloat(String(correctValue).replace(',', '.'));
+
       const updates = {
-        question_text: qText.trim(), question_type: qType, points, time_limit_sec: time,
+        question_text: qText.trim(),
+        question_type: qType,
+        points,
+        time_limit_sec: time,
         explanation: explanation.trim() || null,
-        image_url: newImageUrl || null, audio_url: newAudioUrl || null,
+        explanation_image_url: newExplanationImageUrl || null,
+        image_url: newImageUrl || null,
+        audio_url: newAudioUrl || null,
         spotify_track_id: extractSpotifyId(spotifyUrl),
-        correct_value: qType === 'estimate' ? parseFloat(correctValue) : null,
+        correct_value: qType === 'estimate' && !Number.isNaN(parsedEstimate) ? parsedEstimate : null,
         tolerance_pct: qType === 'estimate' ? tolerancePct : null,
-        image_zoom: imageZoom, image_offset_x: imageOffsetX, image_offset_y: imageOffsetY,
+        image_zoom: imageZoom,
+        image_offset_x: imageOffsetX,
+        image_offset_y: imageOffsetY,
       };
 
-      if (qType === 'multiple_choice') { updates.options = opts.map(o => o.trim()); updates.correct_index = correct; updates.correct_answer = null; }
-      else if (qType === 'true_false') { updates.options = ['Waar', 'Niet waar']; updates.correct_index = correct; updates.correct_answer = null; }
-      else if (qType === 'estimate') { updates.options = []; updates.correct_index = 0; updates.correct_answer = null; }
-      else { updates.options = []; updates.correct_index = 0; updates.correct_answer = correctOpen.trim(); }
+      if (qType === 'multiple_choice') {
+        updates.options = opts.map(o => o.trim());
+        updates.correct_index = correct;
+        updates.correct_answer = null;
+      } else if (qType === 'true_false') {
+        updates.options = ['Waar', 'Niet waar'];
+        updates.correct_index = correct;
+        updates.correct_answer = null;
+      } else if (qType === 'estimate') {
+        updates.options = [];
+        updates.correct_index = 0;
+        updates.correct_answer = null;
+      } else {
+        updates.options = [];
+        updates.correct_index = 0;
+        updates.correct_answer = correctOpen.trim();
+      }
 
       const { error } = await supabase.from('questions').update(updates).eq('id', question.id);
       if (error) throw error;
       onDone();
-    } catch (err) { alert('Fout: ' + err.message); } finally { setSaving(false); }
+    } catch (err) {
+      alert('Fout bij opslaan: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
   };
-
-  const previewImg = imageFile ? URL.createObjectURL(imageFile) : imageUrl;
-  const previewAud = audioFile ? URL.createObjectURL(audioFile) : audioUrl;
 
   if (showTest) {
     return (
       <div>
-        <button className="btn btn-ghost" onClick={() => setShowTest(false)}>← Terug naar editor</button>
+        <button type="button" className="btn btn-ghost" onClick={() => setShowTest(false)}>← Terug naar editor</button>
         <div className="title" style={{ fontSize: '1.6rem' }}>🧪 Test-modus</div>
         <div className="card" style={{ background: 'rgba(251, 191, 36, 0.15)', border: '1px solid rgba(251, 191, 36, 0.4)', padding: 12, marginBottom: 14 }}>
           <p style={{ fontSize: '0.85rem', color: '#fbbf24', fontWeight: 700, marginBottom: 4 }}>🧪 TEST-MODUS</p>
@@ -236,8 +356,17 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
         <div className="card" style={{ padding: 16 }}>
           {previewImg && (
             <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 12 }}>
-              <img src={previewImg} alt="vraag"
-                style={{ width: '100%', maxHeight: 250, objectFit: 'contain', transform: `scale(${1 + imageZoom / 100})`, transformOrigin: `${50 + imageOffsetX}% ${50 + imageOffsetY}%` }} />
+              <img
+                src={previewImg}
+                alt="vraag"
+                style={{
+                  width: '100%',
+                  maxHeight: 250,
+                  objectFit: 'contain',
+                  transform: `scale(${1 + imageZoom / 100})`,
+                  transformOrigin: `${50 + imageOffsetX}% ${50 + imageOffsetY}%`,
+                }}
+              />
             </div>
           )}
           {previewAud && (
@@ -249,14 +378,29 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
           {spotifyUrl && (
             <div style={{ marginBottom: 12 }}>
               <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>🎧 Spotify (test)</p>
-              <iframe src={`https://open.spotify.com/embed/track/${extractSpotifyId(spotifyUrl)}?utm_source=generator&theme=0`}
-                width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy" style={{ borderRadius: 12 }} />
+              <iframe
+                src={`https://open.spotify.com/embed/track/${extractSpotifyId(spotifyUrl)}?utm_source=generator&theme=0`}
+                width="100%"
+                height="152"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                style={{ borderRadius: 12 }}
+              />
             </div>
           )}
           <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{qText || '(Vraagtekst)'}</div>
           {qType === 'multiple_choice' && opts.map((opt, i) => (
-            <div key={i} className="option" style={{ cursor: 'default', padding: '12px 14px', fontSize: '0.95rem', background: i === correct ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined }}>
+            <div
+              key={i}
+              className="option"
+              style={{
+                cursor: 'default',
+                padding: '12px 14px',
+                fontSize: '0.95rem',
+                background: i === correct ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+              }}
+            >
               <strong>{String.fromCharCode(65 + i)}.</strong> {opt || '(optie)'}{i === correct && ' ✅'}
             </div>
           ))}
@@ -281,10 +425,13 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
               <p style={{ color: '#94a3b8' }}>Open vraag — juiste antwoord: <strong style={{ color: '#34d399' }}>{correctOpen}</strong></p>
             </div>
           )}
-          {explanation && (
+          {(explanation || previewExplanationImg) && (
             <div style={{ marginTop: 12, padding: 12, background: 'rgba(168,85,247,0.15)', border: '1px solid rgba(168,85,247,0.35)', borderRadius: 10 }}>
               <strong style={{ fontSize: '0.9rem' }}>💡 Uitleg</strong>
-              <p style={{ marginTop: 6, color: '#e9d5ff', fontSize: '0.85rem' }}>{explanation}</p>
+              {explanation && <p style={{ marginTop: 6, color: '#e9d5ff', fontSize: '0.85rem' }}>{explanation}</p>}
+              {previewExplanationImg && (
+                <img src={previewExplanationImg} alt="uitleg" style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8, marginTop: 10 }} />
+              )}
             </div>
           )}
         </div>
@@ -294,11 +441,12 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
 
   return (
     <div>
-      <button className="btn btn-ghost" onClick={onCancel}>← Terug</button>
+      <button type="button" className="btn btn-ghost" onClick={onCancel}>← Terug</button>
       <div className="title" style={{ fontSize: '1.6rem' }}>Vraag aanpassen</div>
-      <button className="btn btn-warning" onClick={() => setShowTest(true)} style={{ marginBottom: 14 }}>
+      <button type="button" className="btn btn-warning" onClick={() => setShowTest(true)} style={{ marginBottom: 14 }}>
         🧪 Test deze vraag
       </button>
+
       <div className="card">
         <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>Vraagtype</label>
         <select value={qType} onChange={e => { setQType(e.target.value); setCorrect(0); }}>
@@ -308,17 +456,32 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
           <option value="estimate">🎯 Schatting (getal)</option>
         </select>
         <textarea value={qText} onChange={e => setQText(e.target.value)} rows={3} placeholder="Vraagtekst" />
+
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>📸 Foto (optioneel)</label>
           <input type="file" accept="image/*" onChange={e => setImageFile(e.target.files?.[0] || null)} />
           {previewImg && (
             <div style={{ overflow: 'hidden', borderRadius: 10, marginTop: 10, height: 200 }}>
-              <img src={previewImg} alt="preview"
-                style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${1 + imageZoom / 100})`, transformOrigin: `${50 + imageOffsetX}% ${50 + imageOffsetY}%` }} />
+              <img
+                src={previewImg}
+                alt="preview"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  transform: `scale(${1 + imageZoom / 100})`,
+                  transformOrigin: `${50 + imageOffsetX}% ${50 + imageOffsetY}%`,
+                }}
+              />
             </div>
           )}
-          {imageUrl && <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setImageUrl(''); setImageFile(null); }}>Verwijder huidige foto</button>}
+          {imageUrl && (
+            <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setImageUrl(''); setImageFile(null); }}>
+              Verwijder huidige foto
+            </button>
+          )}
         </div>
+
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🔍 Foto-effect (verknippen)</label>
           <div className="row" style={{ marginBottom: 8 }}>
@@ -336,12 +499,18 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
             </div>
           </div>
         </div>
+
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🎵 Audio (optioneel)</label>
           <input type="file" accept="audio/*" onChange={e => setAudioFile(e.target.files?.[0] || null)} />
           {previewAud && <audio controls src={previewAud} style={{ width: '100%', marginTop: 10 }} />}
-          {audioUrl && <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setAudioUrl(''); setAudioFile(null); }}>Verwijder huidig geluid</button>}
+          {audioUrl && (
+            <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setAudioUrl(''); setAudioFile(null); }}>
+              Verwijder huidig geluid
+            </button>
+          )}
         </div>
+
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🎧 Spotify-link (optioneel)</label>
           <input placeholder="https://open.spotify.com/track/..." value={spotifyUrl} onChange={e => setSpotifyUrl(e.target.value)} />
@@ -356,17 +525,22 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
               <div key={i} className="row" style={{ marginBottom: 8 }}>
                 <span style={{ fontWeight: 700, minWidth: 24, color: '#fbbf24' }}>{String.fromCharCode(65 + i)}.</span>
                 <input className="grow" value={o} onChange={e => { const c = [...opts]; c[i] = e.target.value; setOpts(c); }} />
-                <button className={correct === i ? 'btn btn-success' : 'btn btn-ghost'}
+                <button
+                  type="button"
+                  className={correct === i ? 'btn btn-success' : 'btn btn-ghost'}
                   style={{ width: 'auto', padding: '12px 16px', marginBottom: 0 }}
-                  onClick={() => setCorrect(i)}>{correct === i ? '✓' : String.fromCharCode(65 + i)}</button>
+                  onClick={() => setCorrect(i)}
+                >
+                  {correct === i ? '✓' : String.fromCharCode(65 + i)}
+                </button>
               </div>
             ))}
           </>
         )}
         {qType === 'true_false' && (
           <div className="row">
-            <button className={correct === 0 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(0)}>Waar</button>
-            <button className={correct === 1 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(1)}>Niet waar</button>
+            <button type="button" className={correct === 0 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(0)}>Waar</button>
+            <button type="button" className={correct === 1 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(1)}>Niet waar</button>
           </div>
         )}
         {qType === 'open' && (
@@ -389,18 +563,39 @@ function EditQuestionScreen({ question, quizId, onDone, onCancel }) {
         <h3>💡 Uitleg (optioneel)</h3>
         <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 10 }}>Dit zien spelers na het antwoord</p>
         <textarea value={explanation} onChange={e => setExplanation(e.target.value)} rows={3} placeholder="Waarom is dit het juiste antwoord?" />
+        <div style={{ marginTop: 12 }}>
+          <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🖼️ Foto na antwoord (optioneel)</label>
+          <input type="file" accept="image/*" onChange={e => setExplanationImageFile(e.target.files?.[0] || null)} />
+          {previewExplanationImg && (
+            <img src={previewExplanationImg} alt="uitleg preview" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, marginTop: 10 }} />
+          )}
+          {(explanationImageUrl || explanationImageFile) && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setExplanationImageUrl(''); setExplanationImageFile(null); }}
+            >
+              Verwijder huidige uitlegfoto
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card">
         <div className="row">
-          <div className="grow"><label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Punten</label>
-            <input type="number" value={points} onChange={e => setPoints(+e.target.value)} /></div>
-          <div className="grow"><label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Tijd (s)</label>
-            <input type="number" value={time} onChange={e => setTime(+e.target.value)} /></div>
+          <div className="grow">
+            <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Punten</label>
+            <input type="number" value={points} onChange={e => setPoints(+e.target.value)} />
+          </div>
+          <div className="grow">
+            <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Tijd (s)</label>
+            <input type="number" value={time} onChange={e => setTime(+e.target.value)} />
+          </div>
         </div>
       </div>
 
-      <button className="btn btn-success" onClick={save} disabled={saving}>
+      <button type="button" className="btn btn-success" onClick={save} disabled={saving}>
         {saving ? 'Opslaan...' : '💾 Wijzigingen opslaan'}
       </button>
     </div>
@@ -414,98 +609,128 @@ function HostChooseQuiz({ onBack }) {
   const [code, setCode] = useState('');
   const [status, setStatus] = useState('choose');
   const [options, setOptions] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: true });
+
   useEffect(() => {
+    let active = true;
     (async () => {
       const { data } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
-      setQuizzes(data || []); setLoading(false);
+      if (active) {
+        setQuizzes(data || []);
+        setLoading(false);
+      }
     })();
+    return () => { active = false; };
   }, []);
+
   const startSession = async (quiz) => {
     const newCode = String(Math.floor(100000 + Math.random() * 900000));
     const { data, error } = await supabase.from('sessions').insert({
-      quiz_id: quiz.id, code: newCode, status: 'lobby', current_question_index: -1,
-      speed_bonus: options.speedBonus, shuffle_questions: options.shuffleQuestions, shuffle_options: options.shuffleOptions,
+      quiz_id: quiz.id,
+      code: newCode,
+      status: 'lobby',
+      current_question_index: -1,
+      speed_bonus: options.speedBonus,
+      shuffle_questions: options.shuffleQuestions,
+      shuffle_options: options.shuffleOptions,
     }).select().single();
     if (error) { alert('Fout: ' + error.message); return; }
-    setSession(data); setCode(newCode); setStatus('lobby');
+    setSession(data);
+    setCode(newCode);
+    setStatus('lobby');
   };
+
   const deleteQuiz = async (quiz, e) => {
     e.stopPropagation();
     if (!confirm(`Weet je zeker dat je "${quiz.title}" wilt verwijderen?`)) return;
-    await supabase.from('quizzes').delete().eq('id', quiz.id);
+    const { error } = await supabase.from('quizzes').delete().eq('id', quiz.id);
+    if (error) { alert('Fout bij verwijderen: ' + error.message); return; }
     setQuizzes(quizzes.filter(q => q.id !== quiz.id));
   };
+
   const stopSession = async () => {
     if (!session) return;
     if (!confirm('Weet je zeker dat je de quiz wilt afsluiten?')) return;
     await supabase.from('sessions').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', session.id);
     setStatus('finished');
   };
-  if (status === 'choose') return (
-    <div>
-      <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
-      <div className="title" style={{ fontSize: '1.8rem' }}>Kies een quiz</div>
-      <div className="card">
-        <h3>⚙️ Spelregels</h3>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <input type="checkbox" checked={options.speedBonus}
-            onChange={e => setOptions({ ...options, speedBonus: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
-          ⚡ Snelheidsbonus (Kahoot-stijl)
-        </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <input type="checkbox" checked={options.shuffleQuestions}
-            onChange={e => setOptions({ ...options, shuffleQuestions: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
-          🔀 Vragen door elkaar
-        </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <input type="checkbox" checked={options.shuffleOptions}
-            onChange={e => setOptions({ ...options, shuffleOptions: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
-          🔀 Antwoordopties door elkaar
-        </label>
-      </div>
-      {loading ? <div className="card center">Laden...</div>
-        : quizzes.length === 0 ? <div className="card center"><p style={{ color: '#94a3b8' }}>Nog geen quizzen.</p></div>
-        : quizzes.map(q => (
-          <div key={q.id} className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ marginBottom: 4 }}>{q.title}</h3>
-                <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>{q.description || 'Geen beschrijving'}</p>
+
+  if (status === 'choose') {
+    return (
+      <div>
+        <button type="button" className="btn btn-ghost" onClick={onBack}>← Terug</button>
+        <div className="title" style={{ fontSize: '1.8rem' }}>Kies een quiz</div>
+        <div className="card">
+          <h3>⚙️ Spelregels</h3>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <input type="checkbox" checked={options.speedBonus} onChange={e => setOptions({ ...options, speedBonus: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
+            ⚡ Snelheidsbonus (Kahoot-stijl)
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <input type="checkbox" checked={options.shuffleQuestions} onChange={e => setOptions({ ...options, shuffleQuestions: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
+            🔀 Vragen door elkaar
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <input type="checkbox" checked={options.shuffleOptions} onChange={e => setOptions({ ...options, shuffleOptions: e.target.checked })} style={{ width: 'auto', marginBottom: 0 }} />
+            🔀 Antwoordopties door elkaar
+          </label>
+        </div>
+        {loading ? (
+          <div className="card center">Laden...</div>
+        ) : quizzes.length === 0 ? (
+          <div className="card center"><p style={{ color: '#94a3b8' }}>Nog geen quizzen.</p></div>
+        ) : (
+          quizzes.map(q => (
+            <div key={q.id} className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ marginBottom: 4 }}>{q.title}</h3>
+                  <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>{q.description || 'Geen beschrijving'}</p>
+                </div>
+                <button type="button" className="btn btn-danger" style={{ width: 'auto', padding: '8px 14px', marginBottom: 0 }} onClick={(e) => deleteQuiz(q, e)}>🗑️</button>
               </div>
-              <button className="btn btn-danger" style={{ width: 'auto', padding: '8px 14px', marginBottom: 0 }}
-                onClick={(e) => deleteQuiz(q, e)}>🗑️</button>
+              <button type="button" className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => startSession(q)}>▶️ Start deze quiz</button>
             </div>
-            <button className="btn btn-primary" style={{ marginTop: 12 }} onClick={() => startSession(q)}>▶️ Start deze quiz</button>
-          </div>
-        ))}
-    </div>
-  );
-  if (status === 'lobby') return (
-    <div>
-      <button className="btn btn-danger" onClick={stopSession} style={{ marginBottom: 16 }}>🛑 Quiz afsluiten</button>
-      <div className="title" style={{ fontSize: '1.8rem' }}>Lobby</div>
-      <div className="card center">
-        <p style={{ color: '#94a3b8' }}>Deel deze code:</p>
-        <div className="big-code">{code}</div>
+          ))
+        )}
       </div>
-      <LobbyTeams sessionId={session.id} />
-      <button className="btn btn-success" onClick={async () => {
-        playStart();
-        await supabase.from('sessions').update({ status: 'playing', current_question_index: -1 }).eq('id', session.id);
-        setStatus('playing');
-      }}>🚀 Start de quiz</button>
-    </div>
-  );
-  if (status === 'playing') return (
-    <HostGame sessionId={session.id} code={code}
-      onFinish={() => setStatus('finished')} onStop={stopSession} />
-  );
+    );
+  }
+
+  if (status === 'lobby') {
+    return (
+      <div>
+        <button type="button" className="btn btn-danger" onClick={stopSession} style={{ marginBottom: 16 }}>🛑 Quiz afsluiten</button>
+        <div className="title" style={{ fontSize: '1.8rem' }}>Lobby</div>
+        <div className="card center">
+          <p style={{ color: '#94a3b8' }}>Deel deze code:</p>
+          <div className="big-code">{code}</div>
+        </div>
+        <LobbyTeams sessionId={session.id} />
+        <button
+          type="button"
+          className="btn btn-success"
+          onClick={async () => {
+            playStart();
+            await supabase.from('sessions').update({ status: 'playing', current_question_index: -1 }).eq('id', session.id);
+            setStatus('playing');
+          }}
+        >
+          🚀 Start de quiz
+        </button>
+      </div>
+    );
+  }
+
+  if (status === 'playing') {
+    return <HostGame sessionId={session.id} code={code} onFinish={() => setStatus('finished')} onStop={stopSession} />;
+  }
+
   return (
     <div>
       <div className="title" style={{ fontSize: '1.8rem' }}>Klaar!</div>
       <div className="card center">
         <Podium sessionId={session.id} />
-        <button className="btn btn-primary" style={{ marginTop: 20 }} onClick={onBack}>Terug naar menu</button>
+        <button type="button" className="btn btn-primary" style={{ marginTop: 20 }} onClick={onBack}>Terug naar menu</button>
       </div>
     </div>
   );
@@ -526,16 +751,20 @@ function LobbyTeams({ sessionId }) {
     const interval = setInterval(load, 2000);
     return () => clearInterval(interval);
   }, [sessionId]);
+
   return (
     <div className="card">
       <h3>Teams in de lobby ({teams.length})</h3>
-      {teams.length === 0 ? <p style={{ color: '#94a3b8' }}>Nog geen teams...</p>
-        : teams.map(t => <div key={t.id} className="team-row"><span className="team-name">{t.emoji} {t.name}</span></div>)}
+      {teams.length === 0 ? (
+        <p style={{ color: '#94a3b8' }}>Nog geen teams...</p>
+      ) : (
+        teams.map(t => <div key={t.id} className="team-row"><span className="team-name">{t.emoji} {t.name}</span></div>)
+      )}
     </div>
   );
 }
 
-function HostGame({ sessionId, code, onFinish, onStop }) {
+function HostGame({ sessionId, onFinish, onStop }) {
   const [question, setQuestion] = useState(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [teams, setTeams] = useState([]);
@@ -553,7 +782,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const [showSpotifyPlayer, setShowSpotifyPlayer] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
-  const [previousLeader, setPreviousLeader] = useState(null);
+  const previousLeaderRef = useRef(null);
 
   useEffect(() => {
     (async () => {
@@ -561,11 +790,13 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       if (!sess) return;
       const { data: qs } = await supabase.from('questions').select('*').eq('quiz_id', sess.quiz_id).order('position');
       if (qs && qs.length > 0) {
-        setQuestion(qs[0]); setTotalQuestions(qs.length); setAllQuestions(qs);
+        setQuestion(qs[0]);
+        setTotalQuestions(qs.length);
+        setAllQuestions(qs);
       }
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(ts || []);
-      if (ts && ts.length > 0) setPreviousLeader(ts[0].id);
+      if (ts && ts.length > 0) previousLeaderRef.current = ts[0].id;
     })();
   }, [sessionId]);
 
@@ -591,13 +822,13 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       setTeams(ts || []);
 
-      if (ts && ts.length > 0 && previousLeader && ts[0].id !== previousLeader) {
-        const oldLeader = ts.find(t => t.id === previousLeader);
+      if (ts && ts.length > 0 && previousLeaderRef.current && ts[0].id !== previousLeaderRef.current) {
+        const oldLeader = ts.find(t => t.id === previousLeaderRef.current);
         if (oldLeader) {
           setDethronedTeam(oldLeader.name);
           setTimeout(() => setDethronedTeam(null), 5000);
         }
-        setPreviousLeader(ts[0].id);
+        previousLeaderRef.current = ts[0].id;
       }
 
       const { data: ans } = await supabase.from('answers').select('*').eq('session_id', sessionId).eq('question_id', question.id);
@@ -618,7 +849,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       }
     }, 1000);
     return () => clearInterval(interval);
-  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed, previousLeader]);
+  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
 
   const nextQuestion = async () => {
     setTimerRunning(false);
@@ -630,7 +861,8 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
     const next = currentIndex + 1;
     if (!allQuestions || next >= allQuestions.length) {
       await supabase.from('sessions').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', sessionId);
-      onFinish(); return;
+      onFinish();
+      return;
     }
 
     const currentRound = question.round_number;
@@ -640,13 +872,10 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
       if (currentRound === 3) {
         setRoundJustFinished(currentRound);
         setShowPause(true);
-        await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
-        setCurrentIndex(next);
-        setQuestion(allQuestions[next]);
-        return;
+      } else {
+        setRoundJustFinished(currentRound);
+        setShowRoundStatus(true);
       }
-      setRoundJustFinished(currentRound);
-      setShowRoundStatus(true);
       await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
       setCurrentIndex(next);
       setQuestion(allQuestions[next]);
@@ -655,7 +884,8 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
 
     const isMilestone = next > 0 && next % 3 === 0 && (!currentRound || nextRound === currentRound);
     await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
-    setCurrentIndex(next); setQuestion(allQuestions[next]);
+    setCurrentIndex(next);
+    setQuestion(allQuestions[next]);
     const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
     setTeams(ts || []);
     if (isMilestone) setShowMilestone(true);
@@ -681,11 +911,15 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
           </ul>
         </div>
         <div className="card center">
-          <button className="btn btn-success" onClick={async () => {
-            setShowRules(false);
-            playStart();
-            await supabase.from('sessions').update({ current_question_index: 0 }).eq('id', sessionId);
-          }}>
+          <button
+            type="button"
+            className="btn btn-success"
+            onClick={async () => {
+              setShowRules(false);
+              playStart();
+              await supabase.from('sessions').update({ current_question_index: 0 }).eq('id', sessionId);
+            }}
+          >
             🚀 Start de quiz
           </button>
         </div>
@@ -700,9 +934,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         <div className="confetti">☕✨🎉</div>
         <div className="title" style={{ fontSize: '2.5rem' }}>☕ PAUZE</div>
         <div className="card center" style={{ padding: 20 }}>
-          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700, marginBottom: 8 }}>
-            Even ademhalen!
-          </p>
+          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700, marginBottom: 8 }}>Even ademhalen!</p>
           <p style={{ fontSize: '0.95rem', color: '#cbd5e1' }}>
             Ronde 3 is klaar. Pak een drankje, strek je benen.
             <br />
@@ -712,12 +944,15 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         <div className="card">
           <h3 style={{ fontSize: '1rem', marginBottom: 10 }}>🏆 Tussenstand</h3>
           {sorted.map((t, i) => (
-            <div key={t.id} className="team-row"
+            <div
+              key={t.id}
+              className="team-row"
               style={{
                 background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === 1 ? 'linear-gradient(135deg, #cbd5e1, #94a3b8)' : i === 2 ? 'linear-gradient(135deg, #d97706, #b45309)' : undefined,
                 color: i < 3 ? '#0f172a' : undefined,
                 padding: '12px 14px',
-              }}>
+              }}
+            >
               <span className="team-name">
                 {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
               </span>
@@ -725,16 +960,14 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             </div>
           ))}
         </div>
-        <button className="btn btn-success" onClick={() => setShowPause(false)}>
-          ➡️ Start ronde 4 — Muziek!
-        </button>
+        <button type="button" className="btn btn-success" onClick={() => setShowPause(false)}>➡️ Start ronde 4 — Muziek!</button>
       </div>
     );
   }
 
   if (showRoundStatus) {
     const sorted = [...teams].sort((a, b) => b.score - a.score);
-    const roundNames = { 1: 'Familieronde', 2: 'Natuur NL', 3: 'Puinhoop-Schattingen', 4: 'Muziek', 5: 'BN\'ers' };
+    const roundNames = { 1: 'Familieronde', 2: 'Natuur NL', 3: 'Puinhoop-Schattingen', 4: 'Muziek', 5: "BN'ers" };
     const nextRound = (roundJustFinished || 0) + 1;
     return (
       <div className="podium-overlay">
@@ -745,13 +978,17 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         </div>
         <div className="card">
           {sorted.map((t, i) => (
-            <div key={t.id} className="team-row"
+            <div
+              key={t.id}
+              className="team-row"
               style={{
                 background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === 1 ? 'linear-gradient(135deg, #cbd5e1, #94a3b8)' : i === 2 ? 'linear-gradient(135deg, #d97706, #b45309)' : undefined,
                 animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
                 color: i < 3 ? '#0f172a' : undefined,
-                fontSize: '1.05rem', padding: '14px 16px',
-              }}>
+                fontSize: '1.05rem',
+                padding: '14px 16px',
+              }}
+            >
               <span className="team-name" style={{ fontSize: '1.05rem' }}>
                 {i === 0 ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} {t.emoji} {t.name}
               </span>
@@ -759,9 +996,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             </div>
           ))}
         </div>
-        <button className="btn btn-success" onClick={() => setShowRoundStatus(false)}>
-          ➡️ Start ronde {nextRound}!
-        </button>
+        <button type="button" className="btn btn-success" onClick={() => setShowRoundStatus(false)}>➡️ Start ronde {nextRound}!</button>
       </div>
     );
   }
@@ -773,12 +1008,15 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
         <div className="title" style={{ fontSize: '2.2rem' }}>🏆 Tussenstand na vraag {currentIndex}</div>
         <div className="card">
           {teams.map((t, i) => (
-            <div key={t.id} className="team-row"
+            <div
+              key={t.id}
+              className="team-row"
               style={{
                 background: i === 0 ? 'linear-gradient(135deg, #fbbf24, #f59e0b)' : i === teams.length - 1 && teams.length > 1 ? 'linear-gradient(135deg, #7f1d1d, #991b1b)' : undefined,
                 animation: `podiumSlide 0.5s ease ${i * 0.1}s both`,
                 color: i === 0 || i === teams.length - 1 ? '#f1f5f9' : undefined,
-              }}>
+              }}
+            >
               <span className="team-name">
                 {i === 0 ? '👑' : i === teams.length - 1 && teams.length > 1 ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
               </span>
@@ -786,7 +1024,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
             </div>
           ))}
         </div>
-        <button className="btn btn-success" onClick={() => setShowMilestone(false)}>➡️ Verder met de quiz</button>
+        <button type="button" className="btn btn-success" onClick={() => setShowMilestone(false)}>➡️ Verder met de quiz</button>
       </div>
     );
   }
@@ -795,7 +1033,7 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
   const totalTeams = teams.length;
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
-  const correctLetter = String.fromCharCode(65 + question.correct_index);
+  const correctLetter = String.fromCharCode(65 + (question.correct_index || 0));
 
   const fastestAnswer = answers.length > 0
     ? answers.reduce((prev, curr) => (curr.response_ms < prev.response_ms ? curr : prev))
@@ -821,26 +1059,32 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
           <div className={`timer ${timeLeft <= 5 ? 'low' : ''}`} style={{ fontSize: '1.8rem', margin: 0 }}>{timeLeft}s</div>
         </div>
         <div className="host-header-right">
-          <button className="btn btn-danger" onClick={onStop}
-            style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem', marginBottom: 0 }}>
+          <button type="button" className="btn btn-danger" onClick={onStop} style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem', marginBottom: 0 }}>
             🛑 Stop
           </button>
         </div>
       </div>
 
       {dethronedTeam && (
-        <div style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-          background: 'linear-gradient(135deg, #dc2626, #ef4444)',
-          padding: '20px 40px', borderRadius: 20,
-          fontSize: '1.5rem', fontWeight: 900, color: 'white',
-          zIndex: 1000, boxShadow: '0 0 60px rgba(220, 38, 38, 0.9)',
-          animation: 'bigPulse 0.8s ease',
-        }}>
+        <div
+          style={{
+            position: 'fixed',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            background: 'linear-gradient(135deg, #dc2626, #ef4444)',
+            padding: '20px 40px',
+            borderRadius: 20,
+            fontSize: '1.5rem',
+            fontWeight: 900,
+            color: 'white',
+            zIndex: 1000,
+            boxShadow: '0 0 60px rgba(220, 38, 38, 0.9)',
+            animation: 'bigPulse 0.8s ease',
+          }}
+        >
           ⚡ NIEUWE LEIDER! ⚡
-          <div style={{ fontSize: '0.9rem', marginTop: 8, fontWeight: 400 }}>
-            {dethronedTeam} is onttroond!
-          </div>
+          <div style={{ fontSize: '0.9rem', marginTop: 8, fontWeight: 400 }}>{dethronedTeam} is onttroond!</div>
         </div>
       )}
 
@@ -849,43 +1093,51 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
           <div className="card" style={{ marginBottom: 8, borderColor: roundColor.border }}>
             {question.image_url && (
               <div style={{ overflow: 'hidden', borderRadius: 10, marginBottom: 8 }}>
-                <img src={question.image_url} alt="vraag"
+                <img
+                  src={question.image_url}
+                  alt="vraag"
                   style={{
-                    width: '100%', maxHeight: 180, objectFit: 'contain',
+                    width: '100%',
+                    maxHeight: 180,
+                    objectFit: 'contain',
                     transform: `scale(${1 + (question.image_zoom || 0) / 100})`,
                     transformOrigin: `${50 + (question.image_offset_x || 0)}% ${50 + (question.image_offset_y || 0)}%`,
-                  }} />
+                  }}
+                />
               </div>
             )}
             {question.spotify_track_id && (
-              <div style={{
-                borderRadius: 12, marginBottom: 10,
-                background: 'linear-gradient(135deg, rgba(30, 215, 96, 0.15), rgba(30, 185, 84, 0.08))',
-                border: '1px solid rgba(30, 215, 96, 0.4)',
-                padding: 16, textAlign: 'center',
-              }}>
+              <div
+                style={{
+                  borderRadius: 12,
+                  marginBottom: 10,
+                  background: 'linear-gradient(135deg, rgba(30, 215, 96, 0.15), rgba(30, 185, 84, 0.08))',
+                  border: '1px solid rgba(30, 215, 96, 0.4)',
+                  padding: 16,
+                  textAlign: 'center',
+                }}
+              >
                 {!showSpotifyPlayer ? (
                   <>
                     <p style={{ fontSize: '1.6rem', marginBottom: 6 }}>🎵</p>
-                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>
-                      Muziekvraag — druk op "Speel af"
-                    </p>
-                    <button className="btn btn-success" onClick={() => setShowSpotifyPlayer(true)}
-                      style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}>
+                    <p style={{ fontSize: '0.9rem', color: '#cbd5e1', marginBottom: 10 }}>Muziekvraag — druk op &quot;Speel af&quot;</p>
+                    <button type="button" className="btn btn-success" onClick={() => setShowSpotifyPlayer(true)} style={{ width: 'auto', padding: '12px 24px', fontSize: '1rem', marginBottom: 0 }}>
                       ▶️ Speel af
                     </button>
                   </>
                 ) : (
                   <>
                     <p style={{ fontSize: '1.4rem', marginBottom: 4 }}>🎵</p>
-                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
-                      Muziek wordt afgespeeld...
-                    </p>
+                    <p style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>Muziek wordt afgespeeld...</p>
                     <iframe
                       src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                      width="100%" height="110" frameBorder="0"
+                      width="100%"
+                      height="110"
+                      frameBorder="0"
                       allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      loading="lazy" style={{ borderRadius: 12, marginTop: 10 }} />
+                      loading="lazy"
+                      style={{ borderRadius: 12, marginTop: 10 }}
+                    />
                   </>
                 )}
               </div>
@@ -897,10 +1149,17 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               </div>
             ) : (
               question.options && question.options.map((opt, i) => (
-                <div key={i} className="option" style={{
-                  cursor: 'default', padding: '10px 12px', fontSize: '0.9rem', marginBottom: 6,
-                  background: allTeamsAnswered && i === question.correct_index ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
-                }}>
+                <div
+                  key={i}
+                  className="option"
+                  style={{
+                    cursor: 'default',
+                    padding: '10px 12px',
+                    fontSize: '0.9rem',
+                    marginBottom: 6,
+                    background: allTeamsAnswered && i === question.correct_index ? 'linear-gradient(180deg, #22c55e, #15803d)' : undefined,
+                  }}
+                >
                   <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
                 </div>
               ))
@@ -917,36 +1176,40 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                   </p>
                 )}
                 {question.explanation && (
-                  <p style={{ fontSize: '0.85rem', marginTop: 6, color: '#e9d5ff' }}>
-                    💡 {question.explanation}
-                  </p>
+                  <p style={{ fontSize: '0.85rem', marginTop: 6, color: '#e9d5ff' }}>💡 {question.explanation}</p>
+                )}
+                {question.explanation_image_url && (
+                  <img
+                    src={question.explanation_image_url}
+                    alt="uitleg"
+                    style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8, marginTop: 10 }}
+                  />
                 )}
               </div>
             )}
           </div>
 
-          <button className="btn btn-success" onClick={nextQuestion}
-            style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
+          <button type="button" className="btn btn-success" onClick={nextQuestion} style={{ padding: '10px 14px', fontSize: '0.9rem', marginBottom: 0 }}>
             ➡️ Volgende vraag {allTeamsAnswered && '(iedereen is klaar)'}
           </button>
         </div>
 
         <div className="host-right-panel">
           {fastestAnswer && allTeamsAnswered && (
-            <div className="card" style={{
-              marginBottom: 8, padding: 12,
-              background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2))',
-              border: '1px solid rgba(251, 191, 36, 0.5)',
-            }}>
-              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fbbf24', marginBottom: 4 }}>
-                🏆 SNELSTE ANTWOORD
-              </p>
+            <div
+              className="card"
+              style={{
+                marginBottom: 8,
+                padding: 12,
+                background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2))',
+                border: '1px solid rgba(251, 191, 36, 0.5)',
+              }}
+            >
+              <p style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fbbf24', marginBottom: 4 }}>🏆 SNELSTE ANTWOORD</p>
               <p style={{ fontSize: '0.95rem', fontWeight: 700 }}>
                 {teams.find(t => t.id === fastestAnswer.team_id)?.emoji}{' '}
                 {teams.find(t => t.id === fastestAnswer.team_id)?.name}
-                <span style={{ color: '#34d399', marginLeft: 8 }}>
-                  {Math.round(fastestAnswer.response_ms / 100) / 10}s
-                </span>
+                <span style={{ color: '#34d399', marginLeft: 8 }}>{Math.round(fastestAnswer.response_ms / 100) / 10}s</span>
               </p>
             </div>
           )}
@@ -956,17 +1219,25 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               📊 Wie heeft gedrukt? ({answeredCount}/{totalTeams})
               {allTeamsAnswered && <span style={{ color: '#fbbf24', marginLeft: 6 }}>🎉</span>}
             </h3>
-            {totalTeams === 0 ? <p style={{ color: '#94a3b8', fontSize: '0.8rem' }}>Nog geen teams</p>
-              : teams.map(t => {
+            {totalTeams === 0 ? (
+              <p style={{ color: '#94a3b8', fontSize: '0.8rem' }}>Nog geen teams</p>
+            ) : (
+              teams.map(t => {
                 const a = answers.find(ans => ans.team_id === t.id);
                 const status = a ? (a.is_correct ? '✅' : '❌') : '⏳';
                 const bg = a ? (a.is_correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)') : 'rgba(148,163,184,0.15)';
                 const isFastest = fastestAnswer && a && fastestAnswer.team_id === t.id && allTeamsAnswered;
                 return (
-                  <div key={t.id} style={{
-                    background: bg, borderRadius: 8, padding: '8px 10px', marginBottom: 6,
-                    border: isFastest ? '1px solid #fbbf24' : '1px solid transparent',
-                  }}>
+                  <div
+                    key={t.id}
+                    style={{
+                      background: bg,
+                      borderRadius: 8,
+                      padding: '8px 10px',
+                      marginBottom: 6,
+                      border: isFastest ? '1px solid #fbbf24' : '1px solid transparent',
+                    }}
+                  >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                       <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>
                         {isFastest && '🏆 '}{t.emoji} {t.name}
@@ -981,14 +1252,13 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
                           <span style={{ color: '#fbbf24' }}>+{a.points_earned} pt</span>
                           {a.speed_bonus_pct > 0 && <span style={{ color: '#34d399' }}> ⚡{a.speed_bonus_pct}%</span>}
                         </span>
-                        <span style={{ color: '#94a3b8' }}>
-                          {Math.round(a.response_ms / 100) / 10}s
-                        </span>
+                        <span style={{ color: '#94a3b8' }}>{Math.round(a.response_ms / 100) / 10}s</span>
                       </div>
                     )}
                   </div>
                 );
-              })}
+              })
+            )}
           </div>
 
           <div className="card" style={{ padding: 14 }}>
@@ -997,11 +1267,16 @@ function HostGame({ sessionId, code, onFinish, onStop }) {
               const isLeader = i === 0;
               const isLast = i === teams.length - 1 && teams.length > 1;
               return (
-                <div key={t.id} className="team-row" style={{
-                  padding: '8px 10px', marginBottom: 4,
-                  background: isLeader ? 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.15))' : isLast ? 'linear-gradient(135deg, rgba(127, 29, 29, 0.4), rgba(153, 27, 27, 0.2))' : undefined,
-                  border: isLeader ? '1px solid #fbbf24' : isLast ? '1px solid #7f1d1d' : undefined,
-                }}>
+                <div
+                  key={t.id}
+                  className="team-row"
+                  style={{
+                    padding: '8px 10px',
+                    marginBottom: 4,
+                    background: isLeader ? 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.15))' : isLast ? 'linear-gradient(135deg, rgba(127, 29, 29, 0.4), rgba(153, 27, 27, 0.2))' : undefined,
+                    border: isLeader ? '1px solid #fbbf24' : isLast ? '1px solid #7f1d1d' : undefined,
+                  }}
+                >
                   <span className="team-name" style={{ fontSize: '0.85rem' }}>
                     {isLeader ? '👑' : isLast ? '💀' : `${i + 1}.`} {t.emoji} {t.name}
                     {t.streak >= 2 && <span style={{ color: '#f97316', marginLeft: 4 }}>🔥{t.streak}</span>}
@@ -1033,8 +1308,7 @@ function Podium({ sessionId }) {
   useEffect(() => {
     if (teams.length === 0) return;
     playDrumroll();
-    const total = teams.length;
-    let current = total - 1;
+    let current = teams.length - 1;
     const interval = setInterval(() => {
       if (current >= 0) {
         setRevealIndex(current);
@@ -1075,13 +1349,22 @@ function Podium({ sessionId }) {
           const bg = isFirst ? '#fbbf24' : isSecond ? '#94a3b8' : isThird ? '#d97706' : '#475569';
           const medal = isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : '';
           return (
-            <div key={t.id} style={{
-              textAlign: 'center', background: bg, padding: 12,
-              borderRadius: '12px 12px 0 0', height, minWidth: 100,
-              display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-              animation: 'podiumSlide 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              boxShadow: isFirst ? '0 0 40px rgba(251, 191, 36, 0.8)' : undefined,
-            }}>
+            <div
+              key={t.id}
+              style={{
+                textAlign: 'center',
+                background: bg,
+                padding: 12,
+                borderRadius: '12px 12px 0 0',
+                height,
+                minWidth: 100,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                animation: 'podiumSlide 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                boxShadow: isFirst ? '0 0 40px rgba(251, 191, 36, 0.8)' : undefined,
+              }}
+            >
               <div style={{ fontSize: isFirst ? '3rem' : '2rem' }}>{t.emoji}</div>
               <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{t.name}</div>
               <div style={{ fontSize: isFirst ? '1.8rem' : '1.4rem', fontWeight: 900, color: '#0f172a' }}>{t.score}</div>
@@ -1094,12 +1377,8 @@ function Podium({ sessionId }) {
       {showWinner && teams[0] && (
         <div className="card center" style={{ marginTop: 20, background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2))', border: '1px solid #fbbf24' }}>
           <p style={{ fontSize: '1.5rem', marginBottom: 8 }}>🎉 GEFELICITEERD! 🎉</p>
-          <p style={{ fontSize: '1.3rem', fontWeight: 800 }}>
-            👑 {teams[0].emoji} {teams[0].name} wint!
-          </p>
-          <p style={{ fontSize: '1.1rem', color: '#fbbf24', marginTop: 8 }}>
-            Score: {teams[0].score} punten
-          </p>
+          <p style={{ fontSize: '1.3rem', fontWeight: 800 }}>👑 {teams[0].emoji} {teams[0].name} wint!</p>
+          <p style={{ fontSize: '1.1rem', color: '#fbbf24', marginTop: 8 }}>Score: {teams[0].score} punten</p>
         </div>
       )}
     </div>
@@ -1109,7 +1388,7 @@ function Podium({ sessionId }) {
 function CreateQuizScreen({ onBack }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('algemeen');
+  const [category] = useState('algemeen');
   const [questions, setQuestions] = useState([]);
   const [qText, setQText] = useState('');
   const [qType, setQType] = useState('multiple_choice');
@@ -1119,14 +1398,25 @@ function CreateQuizScreen({ onBack }) {
   const [points, setPoints] = useState(100);
   const [time, setTime] = useState(20);
   const [explanation, setExplanation] = useState('');
+  const [explanationImageFile, setExplanationImageFile] = useState(null);
+  const [explanationImagePreview, setExplanationImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const handleImage = (e) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    setImageFile(file); setImagePreview(URL.createObjectURL(file));
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleExplanationImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setExplanationImageFile(file);
+    setExplanationImagePreview(URL.createObjectURL(file));
   };
 
   const addQuestion = () => {
@@ -1142,30 +1432,32 @@ function CreateQuizScreen({ onBack }) {
       qo = { question_text: qText.trim(), options: [], correct_index: 0, correct_answer: correctOpen.trim(), points, time_limit_sec: time, question_type: 'open' };
     } else {
       const num = parseFloat(correctOpen.replace(',', '.'));
-      if (!correctOpen.trim() || Number.isNaN(num)) {
-        alert('Vul een geldig getal in');
-        return;
-      }
-      qo = {
-        question_text: qText.trim(),
-        options: [],
-        correct_index: 0,
-        correct_value: num,
-        tolerance_pct: 10,
-        points,
-        time_limit_sec: time,
-        question_type: 'estimate',
-      };
+      if (!correctOpen.trim() || Number.isNaN(num)) { alert('Vul een geldig getal in'); return; }
+      qo = { question_text: qText.trim(), options: [], correct_index: 0, correct_value: num, tolerance_pct: 10, points, time_limit_sec: time, question_type: 'estimate' };
     }
-    setQuestions([...questions, { ...qo, imageFile, imagePreview, explanation: explanation.trim(), category }]);
-    setQText(''); setOpts(['', '', '', '']); setCorrect(0); setCorrectOpen(''); setExplanation('');
-    setImageFile(null); setImagePreview(null);
-    const fi = document.getElementById('q-image-input'); if (fi) fi.value = '';
+
+    setQuestions([
+      ...questions,
+      { ...qo, imageFile, imagePreview, explanation: explanation.trim(), explanationImageFile, explanationImagePreview, category },
+    ]);
+    setQText('');
+    setOpts(['', '', '', '']);
+    setCorrect(0);
+    setCorrectOpen('');
+    setExplanation('');
+    setImageFile(null);
+    setImagePreview(null);
+    setExplanationImageFile(null);
+    setExplanationImagePreview(null);
+    const fi = document.getElementById('q-image-input');
+    if (fi) fi.value = '';
+    const efi = document.getElementById('q-explanation-image-input');
+    if (efi) efi.value = '';
   };
 
   const uploadImage = async (file) => {
     const ext = file.name.split('.').pop() || 'jpg';
-    const fileName = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${ext}`;
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}.${ext}`;
     const { error } = await supabase.storage.from('quiz-images').upload(fileName, file);
     if (error) throw error;
     return supabase.storage.from('quiz-images').getPublicUrl(fileName).data.publicUrl;
@@ -1180,8 +1472,11 @@ function CreateQuizScreen({ onBack }) {
       if (error) throw error;
       const toInsert = [];
       for (let i = 0; i < questions.length; i++) {
-        const q = questions[i]; let imageUrl = null;
+        const q = questions[i];
+        let imageUrl = null;
+        let explanationImageUrl = null;
         if (q.imageFile) imageUrl = await uploadImage(q.imageFile);
+        if (q.explanationImageFile) explanationImageUrl = await uploadImage(q.explanationImageFile);
         toInsert.push({
           quiz_id: quiz.id,
           position: i,
@@ -1196,6 +1491,7 @@ function CreateQuizScreen({ onBack }) {
           question_type: q.question_type,
           image_url: imageUrl,
           explanation: q.explanation || null,
+          explanation_image_url: explanationImageUrl,
           category: q.category || category,
           round_number: 1,
         });
@@ -1203,22 +1499,28 @@ function CreateQuizScreen({ onBack }) {
       const { error: e2 } = await supabase.from('questions').insert(toInsert);
       if (e2) throw e2;
       setSaved(true);
-    } catch (err) { alert('Fout: ' + err.message); } finally { setSaving(false); }
+    } catch (err) {
+      alert('Fout: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  if (saved) return (
-    <div>
-      <div className="title" style={{ fontSize: '1.8rem' }}>🎉 Opgeslagen!</div>
-      <div className="card center">
-        <p>"{title}" is opgeslagen met {questions.length} vragen.</p>
-        <button className="btn btn-primary" style={{ marginTop: 20 }} onClick={onBack}>Terug</button>
+  if (saved) {
+    return (
+      <div>
+        <div className="title" style={{ fontSize: '1.8rem' }}>🎉 Opgeslagen!</div>
+        <div className="card center">
+          <p>&quot;{title}&quot; is opgeslagen met {questions.length} vragen.</p>
+          <button type="button" className="btn btn-primary" style={{ marginTop: 20 }} onClick={onBack}>Terug</button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <div>
-      <button className="btn btn-ghost" onClick={onBack}>← Terug</button>
+      <button type="button" className="btn btn-ghost" onClick={onBack}>← Terug</button>
       <div className="title" style={{ fontSize: '1.8rem' }}>Nieuwe quiz</div>
       <div className="card">
         <h3>Quiz-info</h3>
@@ -1239,32 +1541,38 @@ function CreateQuizScreen({ onBack }) {
         {qType === 'multiple_choice' && opts.map((o, i) => (
           <div key={i} className="row" style={{ marginBottom: 8 }}>
             <span style={{ fontWeight: 700, minWidth: 24, color: '#fbbf24' }}>{String.fromCharCode(65 + i)}.</span>
-            <input className="grow" placeholder={`Optie ${String.fromCharCode(65 + i)}`} value={o}
-              onChange={e => { const c = [...opts]; c[i] = e.target.value; setOpts(c); }} />
-            <button className={correct === i ? 'btn btn-success' : 'btn btn-ghost'}
-              style={{ width: 'auto', padding: '12px 16px', marginBottom: 0 }}
-              onClick={() => setCorrect(i)}>{correct === i ? '✓' : String.fromCharCode(65 + i)}</button>
+            <input className="grow" placeholder={`Optie ${String.fromCharCode(65 + i)}`} value={o} onChange={e => { const c = [...opts]; c[i] = e.target.value; setOpts(c); }} />
+            <button type="button" className={correct === i ? 'btn btn-success' : 'btn btn-ghost'} style={{ width: 'auto', padding: '12px 16px', marginBottom: 0 }} onClick={() => setCorrect(i)}>
+              {correct === i ? '✓' : String.fromCharCode(65 + i)}
+            </button>
           </div>
         ))}
         {qType === 'true_false' && (
           <div className="row">
-            <button className={correct === 0 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(0)}>Waar</button>
-            <button className={correct === 1 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(1)}>Niet waar</button>
+            <button type="button" className={correct === 0 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(0)}>Waar</button>
+            <button type="button" className={correct === 1 ? 'btn btn-success grow' : 'btn btn-ghost grow'} onClick={() => setCorrect(1)}>Niet waar</button>
           </div>
         )}
         {(qType === 'open' || qType === 'estimate') && (
-          <input placeholder={qType === 'open' ? 'Juiste antwoord' : 'Juiste getal'} value={correctOpen}
-            onChange={e => setCorrectOpen(e.target.value)} />
+          <input placeholder={qType === 'open' ? 'Juiste antwoord' : 'Juiste getal'} value={correctOpen} onChange={e => setCorrectOpen(e.target.value)} />
         )}
-        <textarea placeholder="💡 Uitleg (optioneel)" value={explanation}
-          onChange={e => setExplanation(e.target.value)} rows={2} style={{ marginTop: 10 }} />
-        <div className="row" style={{ marginTop: 12 }}>
-          <div className="grow"><label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Punten</label>
-            <input type="number" value={points} onChange={e => setPoints(+e.target.value)} /></div>
-          <div className="grow"><label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Tijd (s)</label>
-            <input type="number" value={time} onChange={e => setTime(+e.target.value)} /></div>
+        <textarea placeholder="💡 Uitleg (optioneel)" value={explanation} onChange={e => setExplanation(e.target.value)} rows={2} style={{ marginTop: 10 }} />
+        <div style={{ marginTop: 10 }}>
+          <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🖼️ Foto na antwoord (optioneel)</label>
+          <input id="q-explanation-image-input" type="file" accept="image/*" onChange={handleExplanationImage} />
+          {explanationImagePreview && <img src={explanationImagePreview} alt="uitleg preview" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, marginTop: 10 }} />}
         </div>
-        <button className="btn btn-primary" onClick={addQuestion}>+ Vraag toevoegen</button>
+        <div className="row" style={{ marginTop: 12 }}>
+          <div className="grow">
+            <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Punten</label>
+            <input type="number" value={points} onChange={e => setPoints(+e.target.value)} />
+          </div>
+          <div className="grow">
+            <label style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Tijd (s)</label>
+            <input type="number" value={time} onChange={e => setTime(+e.target.value)} />
+          </div>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={addQuestion}>+ Vraag toevoegen</button>
       </div>
       {questions.length > 0 && (
         <div className="card">
@@ -1276,7 +1584,7 @@ function CreateQuizScreen({ onBack }) {
           ))}
         </div>
       )}
-      <button className="btn btn-success" onClick={saveQuiz} disabled={saving || questions.length === 0}>
+      <button type="button" className="btn btn-success" onClick={saveQuiz} disabled={saving || questions.length === 0}>
         {saving ? 'Bezig...' : `💾 Quiz opslaan (${questions.length})`}
       </button>
     </div>
