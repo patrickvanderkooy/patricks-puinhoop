@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import HomeScreen from './screens/HomeScreen';
 import AdminScreen from './screens/AdminScreen';
 import PlayerScreen from './screens/PlayerScreen';
-import { playClick, setMuted } from './sounds';
+import { playClick, setMuted, unlockAudio } from './sounds';
 
 const APP_VERSION = '1.2';
 
@@ -11,40 +11,29 @@ export default function App() {
   const [params, setParams] = useState({});
   const [muted, setMutedState] = useState(false);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
-  const audioCtxRef = useRef(null);
 
-  const unlockAudio = () => {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
-      }
-      if (audioCtxRef.current.state === 'suspended') {
-        audioCtxRef.current.resume();
-      }
+  const handleUnlockAudio = () => {
+    const ctx = unlockAudio();
+    if (ctx) {
       setAudioUnlocked(true);
-    } catch (e) {
-      // Negeer als browser audio blokkeert
     }
   };
 
   useEffect(() => {
-    const handler = () => unlockAudio();
+    const handler = () => handleUnlockAudio();
     document.addEventListener('pointerdown', handler, { once: true });
     return () => document.removeEventListener('pointerdown', handler);
   }, []);
 
   const go = (nextScreen, nextParams = {}) => {
-    unlockAudio();
+    handleUnlockAudio();
     if (!muted) playClick();
     setScreen(nextScreen);
     setParams(nextParams);
   };
 
   const toggleMute = () => {
-    unlockAudio();
+    handleUnlockAudio();
     const next = !muted;
     setMutedState(next);
     setMuted(next);
@@ -99,7 +88,7 @@ export default function App() {
       {!audioUnlocked && screen === 'home' && (
         <button
           type="button"
-          onClick={unlockAudio}
+          onClick={handleUnlockAudio}
           style={{
             position: 'fixed',
             bottom: 60,
