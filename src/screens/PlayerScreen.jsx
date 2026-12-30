@@ -74,8 +74,6 @@ export default function PlayerScreen({ go }) {
     }
 
     if (status === 'playing') {
-      // Als de host van ronde wisselt (bijv. van ronde 1 naar ronde 2) en de sessie op pauze staat
-      // wordt dat hierboven opgevangen; bij actieve playing tonen we de vraag.
       setStep('playing');
     } else {
       setStep('lobby');
