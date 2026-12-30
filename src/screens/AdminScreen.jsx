@@ -821,9 +821,9 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [answers, setAnswers] = useState([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [sessionFlags, setSessionFlags] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: false });
-  const [showMilestone, setShowMilestone] = useState(false);
   const [showRoundStatus, setShowRoundStatus] = useState(false);
   const [roundJustFinished, setRoundJustFinished] = useState(null);
+  const [nextRoundNumber, setNextRoundNumber] = useState(null);
   const [showPause, setShowPause] = useState(false);
   const [showRules, setShowRules] = useState(true);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -945,7 +945,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setShowSpotifyPlayer(false);
-    setShowMilestone(false);
 
     const next = currentIndex + 1;
     if (!allQuestions || next >= allQuestions.length) {
@@ -958,24 +957,22 @@ function HostGame({ sessionId, onFinish, onStop }) {
     const nextRound = allQuestions[next].round_number;
 
     if (currentRound && nextRound && nextRound !== currentRound) {
+      setRoundJustFinished(currentRound);
+      setNextRoundNumber(nextRound);
       if (currentRound === 3) {
-        setRoundJustFinished(currentRound);
         setShowPause(true);
       } else {
-        setRoundJustFinished(currentRound);
         setShowRoundStatus(true);
       }
       await supabase.from('sessions').update({ status: 'round_end' }).eq('id', sessionId);
       return;
     }
 
-    const isMilestone = next > 0 && next % 3 === 0 && (!currentRound || nextRound === currentRound);
     await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
     setCurrentIndex(next);
     setQuestion(allQuestions[next]);
     const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
     setTeams(ts || []);
-    // mijlpaal-pauze uit: alleen pauze bij ronde-einde
   };
 
   if (!question) return <div className="card">Laden...</div>;
@@ -1015,13 +1012,15 @@ function HostGame({ sessionId, onFinish, onStop }) {
   }
 
   if (showPause) {
+    const finishedLabel = ROUND_LABELS[roundJustFinished] ? ` — ${ROUND_LABELS[roundJustFinished]}` : '';
+    const nextLabel = ROUND_LABELS[nextRoundNumber] ? ` — ${ROUND_LABELS[nextRoundNumber]}` : '';
     return (
       <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
         <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
-          ☕ Pauze — Einde ronde 3
+          ☕ Pauze — Ronde {roundJustFinished}{finishedLabel} afgerond
         </div>
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
-          Even drinken bijschenken. De spelers wachten tot jij op start drukt.
+          Hierna volgt ronde {nextRoundNumber}{nextLabel}. De spelers wachten tot jij op start drukt.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
@@ -1039,7 +1038,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
               setQuestion(allQuestions[nextIdx]);
             }}
           >
-            ⚡ Start ronde 4 — Muziek!
+            ⚡ Start ronde {nextRoundNumber}{nextLabel}!
           </button>
         </div>
       </div>
@@ -1047,13 +1046,15 @@ function HostGame({ sessionId, onFinish, onStop }) {
   }
 
   if (showRoundStatus) {
+    const finishedLabel = ROUND_LABELS[roundJustFinished] ? ` — ${ROUND_LABELS[roundJustFinished]}` : '';
+    const nextLabel = ROUND_LABELS[nextRoundNumber] ? ` — ${ROUND_LABELS[nextRoundNumber]}` : '';
     return (
       <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
         <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
-          🏁 Einde ronde {roundJustFinished}
+          🏁 Ronde {roundJustFinished}{finishedLabel} afgerond
         </div>
         <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
-          De spelers wachten op jouw startknop.
+          Volgende ronde: ronde {nextRoundNumber}{nextLabel}. De spelers wachten op jouw startknop.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
@@ -1071,15 +1072,14 @@ function HostGame({ sessionId, onFinish, onStop }) {
               setQuestion(allQuestions[nextIdx]);
             }}
           >
-            ⚡ Start volgende ronde!
+            ⚡ Start ronde {nextRoundNumber}{nextLabel}!
           </button>
         </div>
       </div>
     );
   }
 
-
-    const answeredTeamIds = answers.map(a => a.team_id);
+  const answeredTeamIds = answers.map(a => a.team_id);
   const totalTeams = teams.length;
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
@@ -1349,7 +1349,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
               })
             )}
           </div>
-
         </div>
       </div>
     </div>
