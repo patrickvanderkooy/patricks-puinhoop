@@ -24,7 +24,7 @@ function normalizeMembers(raw) {
 }
 
 export default function PlayerScreen({ go }) {
-  const [step, setStep] = useState('join'); // join | lobby | playing | finished
+  const [step, setStep] = useState('join'); // join | lobby | round_end | playing | finished
   const [code, setCode] = useState('');
   const [teamName, setTeamName] = useState('');
   const [members, setMembers] = useState(['']);
@@ -58,6 +58,46 @@ export default function PlayerScreen({ go }) {
     });
   };
 
+  const applySessionState = (sess, qsList) => {
+    setSession(sess);
+    const status = sess.status;
+    const nextIndex = sess.current_question_index ?? -1;
+
+    if (status === 'finished') {
+      setStep('finished');
+      return;
+    }
+
+    if (status === 'paused' || status === 'round_end' || status === 'intermission') {
+      setStep('round_end');
+      return;
+    }
+
+    if (status === 'playing') {
+      // Als de host van ronde wisselt (bijv. van ronde 1 naar ronde 2) en de sessie op pauze staat
+      // wordt dat hierboven opgevangen; bij actieve playing tonen we de vraag.
+      setStep('playing');
+    } else {
+      setStep('lobby');
+    }
+
+    setCurrentIndex((prevIndex) => {
+      if (prevIndex !== nextIndex) {
+        setSelectedOption(null);
+        setOpenAnswer('');
+        setSubmittedAnswer(null);
+        setUseJoker(false);
+        setSyncError('');
+        questionStartRef.current = Date.now();
+      }
+      return nextIndex;
+    });
+
+    if (Array.isArray(qsList)) {
+      setQuestions(qsList);
+    }
+  };
+
   // Reconnect bij refresh
   useEffect(() => {
     let active = true;
@@ -87,19 +127,13 @@ export default function PlayerScreen({ go }) {
           .eq('quiz_id', sess.quiz_id)
           .order('position');
 
-        setSession(sess);
         setTeam(tm);
         setCode(sess.code || '');
         setTeamName(tm.name || '');
         setEmoji(tm.emoji || '🦊');
         const loadedMembers = normalizeMembers(tm.members);
         setMembers(loadedMembers.length > 0 ? loadedMembers : ['']);
-        setQuestions(qs || []);
-        setCurrentIndex(sess.current_question_index ?? -1);
-
-        if (sess.status === 'finished') setStep('finished');
-        else if (sess.status === 'playing') setStep('playing');
-        else setStep('lobby');
+        applySessionState(sess, qs || []);
       } catch {
         // Negeer corrupte sessionStorage
       }
@@ -107,7 +141,7 @@ export default function PlayerScreen({ go }) {
     return () => { active = false; };
   }, []);
 
-  // Poll sessie & teamstatus tijdens lobby/spel
+  // Poll sessie & teamstatus tijdens lobby/rondepauze/spel
   useEffect(() => {
     if (!session?.id || !team?.id || step === 'join') return;
     let cancelled = false;
@@ -125,33 +159,14 @@ export default function PlayerScreen({ go }) {
         .single();
 
       if (cancelled) return;
-      if (tm) setTeam(tm);
-
-      if (sess) {
-        setSession(sess);
-        if (sess.status === 'finished') {
-          setStep('finished');
-          return;
-        }
-        if (sess.status === 'playing') {
-          setStep('playing');
-        }
-        if (sess.current_question_index !== currentIndex) {
-          setCurrentIndex(sess.current_question_index);
-          setSelectedOption(null);
-          setOpenAnswer('');
-          setSubmittedAnswer(null);
-          setUseJoker(false);
-          setSyncError('');
-          questionStartRef.current = Date.now();
-        }
-      }
+      if (tm) setTeam((prev) => ({ ...prev, ...tm }));
+      if (sess) applySessionState(sess);
     };
 
     poll();
     const interval = setInterval(poll, 1500);
     return () => { cancelled = true; clearInterval(interval); };
-  }, [session?.id, team?.id, step, currentIndex]);
+  }, [session?.id, team?.id, step]);
 
   const currentQuestion =
     currentIndex >= 0 && currentIndex < questions.length ? questions[currentIndex] : null;
@@ -235,7 +250,6 @@ export default function PlayerScreen({ go }) {
       .select()
       .single();
 
-    // Fallback als de kolom `members` nog niet bestaat in Supabase
     if (teamErr && /members/i.test(teamErr.message || '')) {
       const retry = await supabase
         .from('teams')
@@ -257,11 +271,8 @@ export default function PlayerScreen({ go }) {
     };
 
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ sessionId: sess.id, teamId: newTeam.id }));
-    setSession(sess);
     setTeam(teamWithMembers);
-    setQuestions(qs || []);
-    setCurrentIndex(sess.current_question_index ?? -1);
-    setStep(sess.status === 'playing' ? 'playing' : 'lobby');
+    applySessionState(sess, qs || []);
   };
 
   const submitAnswer = async (choiceIndex = null) => {
@@ -466,6 +477,23 @@ export default function PlayerScreen({ go }) {
             </p>
           )}
           <p style={{ color: '#94a3b8', marginTop: 8 }}>Wachten tot de host de quiz start...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'round_end') {
+    return (
+      <div className="center">
+        <div className="title" style={{ fontSize: '1.8rem' }}>Einde ronde</div>
+        <div className="card">
+          <p style={{ fontSize: '1.3rem', fontWeight: 700 }}>{team?.emoji} {team?.name}</p>
+          <p style={{ fontSize: '1.6rem', color: '#fbbf24', fontWeight: 800, marginTop: 8 }}>
+            {team?.score ?? 0} punten
+          </p>
+          <p style={{ color: '#94a3b8', marginTop: 8 }}>
+            Even wachten tot de host de volgende ronde start...
+          </p>
         </div>
       </div>
     );
