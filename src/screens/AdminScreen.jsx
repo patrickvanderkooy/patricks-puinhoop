@@ -17,6 +17,100 @@ function createClientId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
+function getSpotifyTrackId(value = '') {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  const uri = s.match(/spotify:track:([A-Za-z0-9]+)/);
+  if (uri) return uri[1];
+  const url = s.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]+)/);
+  if (url) return url[1];
+  return s;
+}
+
+function SpotifyBlindBox({ trackId, value, onChange, editable = false, revealTitle = false }) {
+  const cleanId = getSpotifyTrackId(editable ? value : trackId);
+
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        padding: 12,
+        borderRadius: 10,
+        background: 'rgba(30, 215, 96, 0.08)',
+        border: '1px solid rgba(30, 215, 96, 0.35)',
+      }}
+    >
+      <div style={{ fontSize: '0.85rem', color: '#86efac', fontWeight: 700, marginBottom: 6 }}>
+        🎧 Spotify-audio (blind — titel verborgen)
+      </div>
+
+      {editable && (
+        <input
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder="Plak Spotify-link, URI of Track ID"
+          style={{ marginBottom: cleanId ? 10 : 0 }}
+        />
+      )}
+
+      {cleanId ? (
+        <div style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', background: '#0f172a' }}>
+          <iframe
+            title="Spotify speler"
+            src={`https://open.spotify.com/embed/track/${cleanId}`}
+            width="100%"
+            height="80"
+            frameBorder="0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            style={{ borderRadius: 10, display: 'block' }}
+          />
+          {!revealTitle && (
+            <>
+              {/* Blokkeert titel/artiest/link rechtsboven en links, maar laat de play-knop onderaan/links-onder bereikbaar */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 56,
+                  right: 0,
+                  height: 44,
+                  background: 'rgba(15, 23, 42, 0.96)',
+                  backdropFilter: 'blur(8px)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  paddingLeft: 12,
+                  color: '#cbd5e1',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  pointerEvents: 'auto',
+                  userSelect: 'none',
+                }}
+              >
+                🔒 Nummer verborgen voor spelers — druk links op Play
+              </div>
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 56,
+                  right: 0,
+                  height: 16,
+                  background: 'rgba(15, 23, 42, 0.96)',
+                  pointerEvents: 'auto',
+                }}
+              />
+            </>
+          )}
+        </div>
+      ) : (
+        !editable && <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Geen Spotify-track gekoppeld</div>
+      )}
+    </div>
+  );
+}
+
 function shuffleWithCorrectIndex(options = [], correctIndex = 0) {
   const indexed = options.map((opt, idx) => ({ opt, idx }));
   for (let i = indexed.length - 1; i > 0; i--) {
@@ -62,7 +156,7 @@ export default function AdminScreen({ go }) {
         </div>
         <div className="card">
           <h2>✏️ Quizzen beheren</h2>
-          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, volgorde slepen, foto&apos;s, audio</p>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, volgorde slepen, foto&apos;s, audio &amp; Spotify</p>
           <button type="button" className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
         </div>
         <div className="card">
@@ -360,6 +454,7 @@ function EditQuizScreen({ quiz, onBack }) {
                     {q.image_url && ' · 📸'}
                     {q.explanation_image_url && ' · 🖼️💡'}
                     {q.audio_url && ' · 🎵'}
+                    {q.spotify_track_id && ' · 🎧 Spotify'}
                     {q.explanation && ' · 💡'}
                     {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
                   </div>
@@ -438,6 +533,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
   const [imageOffsetY, setImageOffsetY] = useState(question.image_offset_y || 0);
   const [audioUrl, setAudioUrl] = useState(question.audio_url || '');
   const [removedAudioUrl, setRemovedAudioUrl] = useState(null);
+  const [spotifyTrackId, setSpotifyTrackId] = useState(question.spotify_track_id || '');
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -502,6 +598,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
 
       const trimmedOpts = opts.map(o => o.trim());
       const boundedCorrect = Math.max(0, Math.min(3, correct));
+      const normalizedSpotifyId = getSpotifyTrackId(spotifyTrackId) || null;
 
       const updates = {
         question_text: qText.trim(),
@@ -514,7 +611,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
         explanation_image_url: newExplanationImageUrl || null,
         image_url: newImageUrl || null,
         audio_url: newAudioUrl || null,
-        spotify_track_id: null,
+        spotify_track_id: normalizedSpotifyId,
         correct_value: qType === 'estimate' ? parsedEstimate : null,
         tolerance_pct: qType === 'estimate' ? tolerancePct : null,
         image_zoom: imageZoom,
@@ -592,7 +689,8 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               <audio controls src={previewAud} style={{ width: '100%' }} />
             </div>
           )}
-          <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{qText || '(Vraagtekst)'}</div>
+          <SpotifyBlindBox trackId={spotifyTrackId} revealTitle={false} />
+          <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14, marginTop: 12 }}>{qText || '(Vraagtekst)'}</div>
           {qType === 'multiple_choice' && opts.map((opt, i) => (
             <div
               key={i}
@@ -755,6 +853,13 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
             </button>
           )}
         </div>
+
+        <SpotifyBlindBox
+          editable
+          value={spotifyTrackId}
+          onChange={setSpotifyTrackId}
+          revealTitle={true}
+        />
       </div>
 
       <div className="card">
@@ -1552,7 +1657,13 @@ function HostGame({ sessionId, onFinish, onStop }) {
                 <audio controls src={question.audio_url} style={{ width: '100%' }} />
               </div>
             )}
-            <div className="question" style={{ fontSize: '1.1rem', marginBottom: 10 }}>{question.question_text}</div>
+            {question.spotify_track_id && (
+              <SpotifyBlindBox
+                trackId={question.spotify_track_id}
+                revealTitle={allTeamsAnswered || timeExpired}
+              />
+            )}
+            <div className="question" style={{ fontSize: '1.1rem', marginBottom: 10, marginTop: 10 }}>{question.question_text}</div>
             {question.question_type === 'estimate' ? (
               <div className="center">
                 <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Spelers voeren een getal in (±{question.tolerance_pct ?? 10}%)</p>
@@ -1887,6 +1998,7 @@ function CreateQuizScreen({ onBack }) {
   const [explanationImagePreview, setExplanationImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [spotifyTrackId, setSpotifyTrackId] = useState('');
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -1953,6 +2065,7 @@ function CreateQuizScreen({ onBack }) {
         imageFile,
         explanation: explanation.trim(),
         explanationImageFile,
+        spotify_track_id: getSpotifyTrackId(spotifyTrackId) || null,
         category,
         round_number: roundNumber,
         round_name: ROUND_LABELS[roundNumber] || null,
@@ -1963,6 +2076,7 @@ function CreateQuizScreen({ onBack }) {
     setCorrect(0);
     setCorrectOpen('');
     setExplanation('');
+    setSpotifyTrackId('');
     setImageFile(null);
     setExplanationImageFile(null);
     const fi = document.getElementById('q-image-input');
@@ -2006,6 +2120,7 @@ function CreateQuizScreen({ onBack }) {
           time_limit_sec: q.time_limit_sec,
           question_type: q.question_type,
           image_url: imageUrl,
+          spotify_track_id: q.spotify_track_id || null,
           explanation: q.explanation || null,
           explanation_image_url: explanationImageUrl,
           category: q.category || category,
@@ -2066,6 +2181,12 @@ function CreateQuizScreen({ onBack }) {
         <textarea placeholder="Vraagtekst" value={qText} onChange={e => setQText(e.target.value)} rows={3} />
         <input id="q-image-input" type="file" accept="image/*" onChange={handleImage} />
         {imagePreview && <img src={imagePreview} alt="preview" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, marginTop: 10 }} />}
+        <SpotifyBlindBox
+          editable
+          value={spotifyTrackId}
+          onChange={setSpotifyTrackId}
+          revealTitle={true}
+        />
         {qType === 'multiple_choice' && opts.map((o, i) => (
           <div key={i} className="row" style={{ marginBottom: 8 }}>
             <span style={{ fontWeight: 700, minWidth: 24, color: '#fbbf24' }}>{String.fromCharCode(65 + i)}.</span>
