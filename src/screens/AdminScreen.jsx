@@ -141,6 +141,79 @@ function extractStoragePath(publicUrl, bucket) {
   return decodeURIComponent(publicUrl.slice(idx + marker.length).split('?')[0]);
 }
 
+function RoundStandings({ teams = [], roundPointsByTeam = {}, roundNumber }) {
+  const sorted = [...teams].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const leaderScore = sorted[0]?.score || 0;
+
+  return (
+    <div
+      className="card"
+      style={{
+        textAlign: 'left',
+        padding: 18,
+        marginBottom: 24,
+        background: 'rgba(15, 23, 42, 0.92)',
+        border: '1px solid rgba(251, 191, 36, 0.45)',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <h3 style={{ margin: 0, color: '#fbbf24', fontSize: '1.05rem' }}>
+          📊 Tussenstand na ronde {roundNumber}
+        </h3>
+        <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Totaalscore</span>
+      </div>
+
+      {sorted.length === 0 ? (
+        <p style={{ color: '#94a3b8', margin: 0 }}>Nog geen teams.</p>
+      ) : (
+        sorted.map((t, idx) => {
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+          const roundPts = roundPointsByTeam[t.id] || 0;
+          const diff = leaderScore - (t.score || 0);
+          return (
+            <div
+              key={t.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '10px 12px',
+                borderRadius: 10,
+                marginBottom: idx === sorted.length - 1 ? 0 : 8,
+                background: idx === 0 ? 'rgba(251, 191, 36, 0.16)' : 'rgba(30, 41, 59, 0.72)',
+                border: idx === 0 ? '1px solid rgba(251, 191, 36, 0.5)' : '1px solid rgba(148, 163, 184, 0.15)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <span style={{ fontSize: '1.15rem', minWidth: 32, textAlign: 'center' }}>{medal}</span>
+                <span style={{ fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {t.emoji} {t.name}
+                </span>
+                {t.streak >= 3 && (
+                  <span style={{ fontSize: '0.75rem', color: '#fb923c', fontWeight: 700 }}>🔥 {t.streak}</span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+                <span style={{ fontSize: '0.8rem', color: '#34d399', fontWeight: 600 }}>
+                  +{roundPts} ronde
+                </span>
+                {idx > 0 && (
+                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>-{diff}</span>
+                )}
+                <span style={{ fontWeight: 900, fontSize: '1.15rem', color: '#ffffff', minWidth: 56, textAlign: 'right' }}>
+                  {t.score || 0}
+                </span>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
 export default function AdminScreen({ go }) {
   const [mode, setMode] = useState('menu');
 
@@ -1130,6 +1203,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [teams, setTeams] = useState([]);
   const [answers, setAnswers] = useState([]);
+  const [roundStandingsTeams, setRoundStandingsTeams] = useState([]);
+  const [roundPointsByTeam, setRoundPointsByTeam] = useState({});
   const [totalQuestions, setTotalQuestions] = useState(0);
   const [sessionFlags, setSessionFlags] = useState({ speedBonus: true, shuffleQuestions: false, shuffleOptions: false });
   const [showRoundStatus, setShowRoundStatus] = useState(false);
@@ -1207,6 +1282,34 @@ function HostGame({ sessionId, onFinish, onStop }) {
     })();
     return () => { cancelled = true; };
   }, [sessionId]);
+
+  useEffect(() => {
+    if (!showPause && !showRoundStatus) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: ts }, { data: sessAnswers }] = await Promise.all([
+        supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false }),
+        supabase.from('answers').select('team_id, question_id, points_earned').eq('session_id', sessionId),
+      ]);
+      if (cancelled) return;
+
+      const roundQuestionIds = new Set(
+        allQuestions
+          .filter(q => q.round_number === roundJustFinished)
+          .map(q => q.id)
+      );
+      const ptsMap = {};
+      (sessAnswers || []).forEach(a => {
+        if (roundQuestionIds.has(a.question_id)) {
+          ptsMap[a.team_id] = (ptsMap[a.team_id] || 0) + (a.points_earned || 0);
+        }
+      });
+
+      setRoundStandingsTeams(ts || teams);
+      setRoundPointsByTeam(ptsMap);
+    })();
+    return () => { cancelled = true; };
+  }, [showPause, showRoundStatus, sessionId, roundJustFinished, allQuestions, teams]);
 
   useEffect(() => {
     if (!question) return;
@@ -1495,13 +1598,18 @@ function HostGame({ sessionId, onFinish, onStop }) {
     const finishedLabel = ROUND_LABELS[roundJustFinished] ? ` — ${ROUND_LABELS[roundJustFinished]}` : '';
     const nextLabel = ROUND_LABELS[nextRoundNumber] ? ` — ${ROUND_LABELS[nextRoundNumber]}` : '';
     return (
-      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
-        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
+      <div style={{ maxWidth: 740, margin: '40px auto', textAlign: 'center', color: '#f8fafc' }}>
+        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 10 }}>
           ☕ Pauze — Ronde {roundJustFinished}{finishedLabel} afgerond
         </div>
-        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
+        <p style={{ color: '#e2e8f0', fontSize: '1.05rem', marginBottom: 22 }}>
           Hierna volgt ronde {nextRoundNumber}{nextLabel}. De spelers wachten tot jij op start drukt.
         </p>
+        <RoundStandings
+          teams={roundStandingsTeams.length > 0 ? roundStandingsTeams : teams}
+          roundPointsByTeam={roundPointsByTeam}
+          roundNumber={roundJustFinished}
+        />
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
             type="button"
@@ -1529,13 +1637,18 @@ function HostGame({ sessionId, onFinish, onStop }) {
     const finishedLabel = ROUND_LABELS[roundJustFinished] ? ` — ${ROUND_LABELS[roundJustFinished]}` : '';
     const nextLabel = ROUND_LABELS[nextRoundNumber] ? ` — ${ROUND_LABELS[nextRoundNumber]}` : '';
     return (
-      <div style={{ maxWidth: 680, margin: '48px auto', textAlign: 'center', color: '#f8fafc' }}>
-        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 12 }}>
+      <div style={{ maxWidth: 740, margin: '40px auto', textAlign: 'center', color: '#f8fafc' }}>
+        <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#ffffff', marginBottom: 10 }}>
           🏁 Ronde {roundJustFinished}{finishedLabel} afgerond
         </div>
-        <p style={{ color: '#e2e8f0', fontSize: '1.1rem', marginBottom: 28 }}>
+        <p style={{ color: '#e2e8f0', fontSize: '1.05rem', marginBottom: 22 }}>
           Volgende ronde: ronde {nextRoundNumber}{nextLabel}. De spelers wachten op jouw startknop.
         </p>
+        <RoundStandings
+          teams={roundStandingsTeams.length > 0 ? roundStandingsTeams : teams}
+          roundPointsByTeam={roundPointsByTeam}
+          roundNumber={roundJustFinished}
+        />
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button
             type="button"
