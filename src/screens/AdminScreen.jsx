@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { playStart, playWin, playJoin, playAllDone, playPerfect, playApplause, playDrumroll } from '../sounds';
 
@@ -9,6 +9,13 @@ const ROUND_LABELS = {
   4: 'Audio & Specials',
   5: 'Eindsprint',
 };
+
+function createClientId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
 
 function shuffleWithCorrectIndex(options = [], correctIndex = 0) {
   const indexed = options.map((opt, idx) => ({ opt, idx }));
@@ -133,20 +140,20 @@ function EditQuizScreen({ quiz, onBack }) {
   const highlightTimeoutRef = useRef(null);
   const highlightedElRef = useRef(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase.from('questions').select('*').eq('quiz_id', quiz.id).order('position');
     setQuestions(data || []);
     setOrderDirty(false);
     setLoading(false);
-  };
+  }, [quiz.id]);
 
   useEffect(() => {
     load();
     return () => {
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
     };
-  }, [quiz.id]);
+  }, [load]);
 
   if (editing) {
     return (
@@ -304,7 +311,10 @@ function EditQuizScreen({ quiz, onBack }) {
             ref={el => { questionRefs.current[q.id] = el; }}
             className="card"
             draggable
-            onDragStart={() => setDraggedIndex(i)}
+            onDragStart={e => {
+              setDraggedIndex(i);
+              e.dataTransfer?.setData('text/plain', String(i));
+            }}
             onDragOver={e => {
               e.preventDefault();
               if (dragOverIndex !== i) setDragOverIndex(i);
@@ -314,7 +324,9 @@ function EditQuizScreen({ quiz, onBack }) {
             }}
             onDrop={e => {
               e.preventDefault();
-              if (draggedIndex !== null) moveQuestion(draggedIndex, i);
+              const rawFrom = e.dataTransfer?.getData('text/plain');
+              const parsedFrom = rawFrom !== '' && rawFrom !== undefined ? Number(rawFrom) : draggedIndex;
+              if (Number.isInteger(parsedFrom) && parsedFrom >= 0) moveQuestion(parsedFrom, i);
               setDraggedIndex(null);
               setDragOverIndex(null);
             }}
@@ -400,11 +412,16 @@ function EditQuizScreen({ quiz, onBack }) {
 }
 
 function EditQuestionScreen({ question, onDone, onCancel }) {
+  const initialOpts = Array.isArray(question.options) && question.options.length > 0
+    ? [...question.options, '', '', '', ''].slice(0, 4)
+    : ['', '', '', ''];
+  const safeInitialCorrect = Math.max(0, Math.min(3, Number(question.correct_index) || 0));
+
   const [qText, setQText] = useState(question.question_text || '');
   const [qType, setQType] = useState(question.question_type || 'multiple_choice');
   const [roundNumber, setRoundNumber] = useState(question.round_number || 1);
-  const [opts, setOpts] = useState(question.options && question.options.length === 4 ? question.options : ['', '', '', '']);
-  const [correct, setCorrect] = useState(question.correct_index || 0);
+  const [opts, setOpts] = useState(initialOpts);
+  const [correct, setCorrect] = useState(safeInitialCorrect);
   const [correctOpen, setCorrectOpen] = useState(question.correct_answer || '');
   const [correctValue, setCorrectValue] = useState(question.correct_value ?? '');
   const [tolerancePct, setTolerancePct] = useState(question.tolerance_pct ?? 10);
@@ -467,6 +484,12 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
 
   const save = async () => {
     if (!qText.trim()) { alert('Vul een vraag in'); return; }
+    const parsedEstimate = parseFloat(String(correctValue).replace(',', '.'));
+    if (qType === 'estimate' && (String(correctValue).trim() === '' || Number.isNaN(parsedEstimate))) {
+      alert('Vul een geldig getal in voor de schattingsvraag');
+      return;
+    }
+
     setSaving(true);
     try {
       let newImageUrl = imageUrl;
@@ -477,7 +500,8 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
       if (explanationImageFile) newExplanationImageUrl = await uploadFile(explanationImageFile, 'quiz-images');
       if (audioFile) newAudioUrl = await uploadFile(audioFile, 'quiz-audio');
 
-      const parsedEstimate = parseFloat(String(correctValue).replace(',', '.'));
+      const trimmedOpts = opts.map(o => o.trim());
+      const boundedCorrect = Math.max(0, Math.min(3, correct));
 
       const updates = {
         question_text: qText.trim(),
@@ -491,7 +515,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
         image_url: newImageUrl || null,
         audio_url: newAudioUrl || null,
         spotify_track_id: null,
-        correct_value: qType === 'estimate' && !Number.isNaN(parsedEstimate) ? parsedEstimate : null,
+        correct_value: qType === 'estimate' ? parsedEstimate : null,
         tolerance_pct: qType === 'estimate' ? tolerancePct : null,
         image_zoom: imageZoom,
         image_offset_x: imageOffsetX,
@@ -499,12 +523,12 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
       };
 
       if (qType === 'multiple_choice') {
-        updates.options = opts.map(o => o.trim());
-        updates.correct_index = correct;
+        updates.options = trimmedOpts;
+        updates.correct_index = boundedCorrect;
         updates.correct_answer = null;
       } else if (qType === 'true_false') {
         updates.options = ['Waar', 'Niet waar'];
-        updates.correct_index = correct;
+        updates.correct_index = correct === 1 ? 1 : 0;
         updates.correct_answer = null;
       } else if (qType === 'estimate') {
         updates.options = [];
@@ -988,6 +1012,9 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [dethronedTeam, setDethronedTeam] = useState(null);
   const previousLeaderRef = useRef(null);
   const reviewingIdsRef = useRef(new Set());
+  const reviewQueueRef = useRef(Promise.resolve());
+  const reviewedAwardRef = useRef(new Map());
+  const advancingRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1042,6 +1069,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setPerfectSoundPlayed(false);
     setAnswers([]);
     setExplanationZoomed(false);
+    advancingRef.current = false;
   }, [question?.id]);
 
   useEffect(() => {
@@ -1106,96 +1134,116 @@ function HostGame({ sessionId, onFinish, onStop }) {
     return () => { cancelled = true; clearInterval(interval); };
   }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
 
-  const reviewOpenAnswer = async (ans, approve) => {
+  const reviewOpenAnswer = (ans, approve) => {
     if (!ans || !question) return;
-    const teamRow = teams.find(t => t.id === ans.team_id);
-    if (!teamRow) return;
 
-    reviewingIdsRef.current.add(ans.id);
-    reviewingIdsRef.current.add(teamRow.id);
+    reviewQueueRef.current = reviewQueueRef.current.then(async () => {
+      const { data: freshTeam } = await supabase
+        .from('teams')
+        .select('*')
+        .eq('id', ans.team_id)
+        .single();
+      const teamRow = freshTeam || teams.find(t => t.id === ans.team_id);
+      if (!teamRow) return;
 
-    const basePoints = question.points || 100;
-    const limitMs = Math.max(1000, (question.time_limit_sec || 20) * 1000);
-    const responseMs = ans.response_ms || limitMs;
+      reviewingIdsRef.current.add(ans.id);
+      reviewingIdsRef.current.add(teamRow.id);
 
-    let newPoints = 0;
-    let speedPct = 0;
-    if (approve) {
-      speedPct = sessionFlags.speedBonus
-        ? Math.max(0, Math.min(50, Math.round(((limitMs - responseMs) / limitMs) * 50)))
-        : 0;
-      const nextStreak = (teamRow.streak || 0) + 1;
-      const streakBonus = nextStreak > 0 && nextStreak % 3 === 0 ? Math.round(basePoints * 0.5) : 0;
-      newPoints = Math.round(basePoints * (1 + speedPct / 100)) + streakBonus;
-    }
+      const basePoints = question.points || 100;
+      const limitMs = Math.max(1000, (question.time_limit_sec || 20) * 1000);
+      const responseMs = ans.response_ms || limitMs;
 
-    const prevPoints = ans.points_earned || 0;
-    const deltaPoints = newPoints - prevPoints;
-    const nextScore = Math.max(0, (teamRow.score || 0) + deltaPoints);
-    const nextStreak = approve ? (teamRow.streak || 0) + 1 : 0;
+      const prevTracked = reviewedAwardRef.current.get(ans.id);
+      const prevAwardedPoints = prevTracked !== undefined ? prevTracked : (ans.points_earned || 0);
 
-    const patch = {
-      is_correct: approve,
-      review_status: approve ? 'approved' : 'rejected',
-      points_earned: newPoints,
-      speed_bonus_pct: speedPct,
-    };
+      let newPoints = 0;
+      let speedPct = 0;
+      let nextStreak = teamRow.streak || 0;
 
-    try {
-      let { error } = await supabase.from('answers').update(patch).eq('id', ans.id);
-      if (error && /review_status/i.test(error.message || '')) {
-        const fallback = { ...patch };
-        delete fallback.review_status;
-        ({ error } = await supabase.from('answers').update(fallback).eq('id', ans.id));
+      if (approve) {
+        speedPct = sessionFlags.speedBonus
+          ? Math.max(0, Math.min(50, Math.round(((limitMs - responseMs) / limitMs) * 50)))
+          : 0;
+        nextStreak = (teamRow.streak || 0) + 1;
+        const streakBonus = nextStreak > 0 && nextStreak % 3 === 0 ? Math.round(basePoints * 0.5) : 0;
+        newPoints = Math.round(basePoints * (1 + speedPct / 100)) + streakBonus;
+      } else {
+        nextStreak = 0;
       }
-      if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
 
-      await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
+      const deltaPoints = newPoints - prevAwardedPoints;
+      const nextScore = Math.max(0, (teamRow.score || 0) + deltaPoints);
 
-      setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
-      setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
-    } finally {
-      setTimeout(() => {
-        reviewingIdsRef.current.delete(ans.id);
-        reviewingIdsRef.current.delete(teamRow.id);
-      }, 1500);
-    }
+      const patch = {
+        is_correct: approve,
+        review_status: approve ? 'approved' : 'rejected',
+        points_earned: newPoints,
+        speed_bonus_pct: speedPct,
+      };
+
+      try {
+        let { error } = await supabase.from('answers').update(patch).eq('id', ans.id);
+        if (error && /review_status/i.test(error.message || '')) {
+          const fallback = { ...patch };
+          delete fallback.review_status;
+          ({ error } = await supabase.from('answers').update(fallback).eq('id', ans.id));
+        }
+        if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
+
+        await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
+        reviewedAwardRef.current.set(ans.id, newPoints);
+
+        setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
+        setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
+      } finally {
+        setTimeout(() => {
+          reviewingIdsRef.current.delete(ans.id);
+          reviewingIdsRef.current.delete(teamRow.id);
+        }, 1500);
+      }
+    });
   };
 
-  const nextQuestion = async () => {
+  const nextQuestion = useCallback(async () => {
+    if (advancingRef.current || !question) return;
+    advancingRef.current = true;
     setTimerRunning(false);
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setExplanationZoomed(false);
 
-    const next = currentIndex + 1;
-    if (!allQuestions || next >= allQuestions.length) {
-      await supabase.from('sessions').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', sessionId);
-      onFinish();
-      return;
-    }
-
-    const currentRound = question.round_number;
-    const nextRound = allQuestions[next].round_number;
-
-    if (currentRound && nextRound && nextRound !== currentRound) {
-      setRoundJustFinished(currentRound);
-      setNextRoundNumber(nextRound);
-      if (currentRound === 3) {
-        setShowPause(true);
-      } else {
-        setShowRoundStatus(true);
+    try {
+      const next = currentIndex + 1;
+      if (!allQuestions || next >= allQuestions.length) {
+        await supabase.from('sessions').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', sessionId);
+        onFinish();
+        return;
       }
-      await supabase.from('sessions').update({ status: 'round_end' }).eq('id', sessionId);
-      return;
-    }
 
-    await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
-    setCurrentIndex(next);
-    setQuestion(allQuestions[next]);
-    const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
-    setTeams(ts || []);
-  };
+      const currentRound = question.round_number;
+      const nextRound = allQuestions[next].round_number;
+
+      if (currentRound && nextRound && nextRound !== currentRound) {
+        setRoundJustFinished(currentRound);
+        setNextRoundNumber(nextRound);
+        if (currentRound === 3) {
+          setShowPause(true);
+        } else {
+          setShowRoundStatus(true);
+        }
+        await supabase.from('sessions').update({ status: 'round_end' }).eq('id', sessionId);
+        return;
+      }
+
+      await supabase.from('sessions').update({ current_question_index: next }).eq('id', sessionId);
+      setCurrentIndex(next);
+      setQuestion(allQuestions[next]);
+      const { data: ts } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
+      setTeams(ts || []);
+    } finally {
+      advancingRef.current = false;
+    }
+  }, [allQuestions, currentIndex, onFinish, question, sessionId]);
 
   if (!question) return <div className="card">Laden...</div>;
 
@@ -1659,6 +1707,7 @@ function Podium({ sessionId }) {
   const [teams, setTeams] = useState([]);
   const [revealIndex, setRevealIndex] = useState(-1);
   const [showWinner, setShowWinner] = useState(false);
+  const startedSessionRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1670,7 +1719,8 @@ function Podium({ sessionId }) {
   }, [sessionId]);
 
   useEffect(() => {
-    if (teams.length === 0) return;
+    if (teams.length === 0 || startedSessionRef.current === sessionId) return;
+    startedSessionRef.current = sessionId;
     playDrumroll();
     let current = teams.length - 1;
     const interval = setInterval(() => {
@@ -1685,7 +1735,7 @@ function Podium({ sessionId }) {
       }
     }, 1200);
     return () => clearInterval(interval);
-  }, [teams]);
+  }, [teams, sessionId]);
 
   if (teams.length === 0) return <p>Geen teams...</p>;
 
@@ -1829,6 +1879,7 @@ function CreateQuizScreen({ onBack }) {
     setQuestions([
       ...questions,
       {
+        id: createClientId(),
         ...qo,
         imageFile,
         explanation: explanation.trim(),
@@ -1998,10 +2049,13 @@ function CreateQuizScreen({ onBack }) {
           </p>
           {questions.map((q, i) => (
             <div
-              key={i}
+              key={q.id}
               className="team-row"
               draggable
-              onDragStart={() => setDraggedIndex(i)}
+              onDragStart={e => {
+                setDraggedIndex(i);
+                e.dataTransfer?.setData('text/plain', String(i));
+              }}
               onDragOver={e => {
                 e.preventDefault();
                 if (dragOverIndex !== i) setDragOverIndex(i);
@@ -2011,7 +2065,9 @@ function CreateQuizScreen({ onBack }) {
               }}
               onDrop={e => {
                 e.preventDefault();
-                if (draggedIndex !== null) moveDraftQuestion(draggedIndex, i);
+                const rawFrom = e.dataTransfer?.getData('text/plain');
+                const parsedFrom = rawFrom !== '' && rawFrom !== undefined ? Number(rawFrom) : draggedIndex;
+                if (Number.isInteger(parsedFrom) && parsedFrom >= 0) moveDraftQuestion(parsedFrom, i);
                 setDraggedIndex(null);
                 setDragOverIndex(null);
               }}
