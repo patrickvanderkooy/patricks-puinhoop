@@ -32,6 +32,14 @@ function shuffleArray(arr = []) {
   return copy;
 }
 
+function extractStoragePath(publicUrl, bucket) {
+  if (!publicUrl || !bucket) return null;
+  const marker = `/object/public/${bucket}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(publicUrl.slice(idx + marker.length).split('?')[0]);
+}
+
 export default function AdminScreen({ go }) {
   const [mode, setMode] = useState('menu');
 
@@ -119,8 +127,11 @@ function EditQuizScreen({ quiz, onBack }) {
   const [draggedIndex, setDraggedIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
   const [orderDirty, setOrderDirty] = useState(false);
+  const [syncRoundsOnSave, setSyncRoundsOnSave] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
   const questionRefs = useRef({});
+  const highlightTimeoutRef = useRef(null);
+  const highlightedElRef = useRef(null);
 
   const load = async () => {
     setLoading(true);
@@ -130,7 +141,12 @@ function EditQuizScreen({ quiz, onBack }) {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [quiz.id]);
+  useEffect(() => {
+    load();
+    return () => {
+      if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    };
+  }, [quiz.id]);
 
   if (editing) {
     return (
@@ -165,9 +181,14 @@ function EditQuizScreen({ quiz, onBack }) {
     setSavingOrder(true);
     try {
       const results = await Promise.all(
-        questions.map((q, idx) =>
-          supabase.from('questions').update({ position: idx }).eq('id', q.id)
-        )
+        questions.map((q, idx) => {
+          const payload = { position: idx };
+          if (syncRoundsOnSave && q.round_number) {
+            payload.round_number = q.round_number;
+            payload.round_name = ROUND_LABELS[q.round_number] || q.round_name || null;
+          }
+          return supabase.from('questions').update(payload).eq('id', q.id);
+        })
       );
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
@@ -189,10 +210,18 @@ function EditQuizScreen({ quiz, onBack }) {
     const q = questions[num - 1];
     const el = questionRefs.current[q.id];
     if (el) {
+      if (highlightedElRef.current && highlightedElRef.current !== el) {
+        highlightedElRef.current.style.boxShadow = '';
+      }
+      if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.style.transition = 'box-shadow 0.3s ease';
       el.style.boxShadow = '0 0 0 3px #fbbf24, 0 10px 30px rgba(251, 191, 36, 0.5)';
-      setTimeout(() => { el.style.boxShadow = ''; }, 2000);
+      highlightedElRef.current = el;
+      highlightTimeoutRef.current = setTimeout(() => {
+        if (highlightedElRef.current) highlightedElRef.current.style.boxShadow = '';
+        highlightedElRef.current = null;
+      }, 2000);
     }
   };
 
@@ -240,9 +269,18 @@ function EditQuizScreen({ quiz, onBack }) {
 
       {orderDirty && (
         <div className="card" style={{ border: '1px solid #fbbf24', marginBottom: 14 }}>
-          <p style={{ marginBottom: 10, color: '#fbbf24', fontWeight: 700 }}>
+          <p style={{ marginBottom: 8, color: '#fbbf24', fontWeight: 700 }}>
             Volgorde gewijzigd — nog niet opgeslagen
           </p>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: '#cbd5e1', marginBottom: 10 }}>
+            <input
+              type="checkbox"
+              checked={syncRoundsOnSave}
+              onChange={e => setSyncRoundsOnSave(e.target.checked)}
+              style={{ width: 'auto', marginBottom: 0 }}
+            />
+            Rondelabel bij opslaan synchroniseren met huidig rondenummer
+          </label>
           <button
             type="button"
             className="btn btn-success"
@@ -375,11 +413,14 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
   const [explanation, setExplanation] = useState(question.explanation || '');
   const [explanationImageUrl, setExplanationImageUrl] = useState(question.explanation_image_url || '');
   const [explanationImageFile, setExplanationImageFile] = useState(null);
+  const [removedExplanationImageUrl, setRemovedExplanationImageUrl] = useState(null);
   const [imageUrl, setImageUrl] = useState(question.image_url || '');
+  const [removedImageUrl, setRemovedImageUrl] = useState(null);
   const [imageZoom, setImageZoom] = useState(question.image_zoom || 0);
   const [imageOffsetX, setImageOffsetX] = useState(question.image_offset_x || 0);
   const [imageOffsetY, setImageOffsetY] = useState(question.image_offset_y || 0);
   const [audioUrl, setAudioUrl] = useState(question.audio_url || '');
+  const [removedAudioUrl, setRemovedAudioUrl] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -416,6 +457,12 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
     const { error } = await supabase.storage.from(bucket).upload(fileName, file);
     if (error) throw error;
     return supabase.storage.from(bucket).getPublicUrl(fileName).data.publicUrl;
+  };
+
+  const cleanupStorageUrl = async (url, bucket) => {
+    const path = extractStoragePath(url, bucket);
+    if (!path) return;
+    await supabase.storage.from(bucket).remove([path]).catch(() => {});
   };
 
   const save = async () => {
@@ -471,6 +518,17 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
 
       const { error } = await supabase.from('questions').update(updates).eq('id', question.id);
       if (error) throw error;
+
+      if (removedImageUrl && removedImageUrl !== newImageUrl) {
+        await cleanupStorageUrl(removedImageUrl, 'quiz-images');
+      }
+      if (removedExplanationImageUrl && removedExplanationImageUrl !== newExplanationImageUrl) {
+        await cleanupStorageUrl(removedExplanationImageUrl, 'quiz-images');
+      }
+      if (removedAudioUrl && removedAudioUrl !== newAudioUrl) {
+        await cleanupStorageUrl(removedAudioUrl, 'quiz-audio');
+      }
+
       onDone();
     } catch (err) {
       alert('Fout bij opslaan: ' + err.message);
@@ -609,7 +667,12 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
             </div>
           )}
           {imageUrl && (
-            <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setImageUrl(''); setImageFile(null); }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setRemovedImageUrl(imageUrl); setImageUrl(''); setImageFile(null); }}
+            >
               Verwijder huidige foto
             </button>
           )}
@@ -638,7 +701,12 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
           <input type="file" accept="audio/*" onChange={e => setAudioFile(e.target.files?.[0] || null)} />
           {previewAud && <audio controls src={previewAud} style={{ width: '100%', marginTop: 10 }} />}
           {audioUrl && (
-            <button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { setAudioUrl(''); setAudioFile(null); }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setRemovedAudioUrl(audioUrl); setAudioUrl(''); setAudioFile(null); }}
+            >
               Verwijder huidig geluid
             </button>
           )}
@@ -702,7 +770,11 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               type="button"
               className="btn btn-ghost"
               style={{ marginTop: 8 }}
-              onClick={() => { setExplanationImageUrl(''); setExplanationImageFile(null); }}
+              onClick={() => {
+                if (explanationImageUrl) setRemovedExplanationImageUrl(explanationImageUrl);
+                setExplanationImageUrl('');
+                setExplanationImageFile(null);
+              }}
             >
               Verwijder huidige uitlegfoto
             </button>
@@ -915,6 +987,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
   const previousLeaderRef = useRef(null);
+  const reviewingIdsRef = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -990,8 +1063,21 @@ function HostGame({ sessionId, onFinish, onStop }) {
       const { data: ans } = await supabase.from('answers').select('*').eq('session_id', sessionId).eq('question_id', question.id);
       if (cancelled) return;
 
-      setTeams(ts || []);
-      setAnswers(ans || []);
+      setTeams(prev => {
+        if (reviewingIdsRef.current.size === 0) return ts || [];
+        return (ts || []).map(row => {
+          const local = prev.find(p => p.id === row.id);
+          return local && reviewingIdsRef.current.has(row.id) ? local : row;
+        });
+      });
+
+      setAnswers(prev => {
+        if (reviewingIdsRef.current.size === 0) return ans || [];
+        return (ans || []).map(row => {
+          const local = prev.find(p => p.id === row.id);
+          return local && reviewingIdsRef.current.has(row.id) ? local : row;
+        });
+      });
 
       if (ts && ts.length > 0 && previousLeaderRef.current && ts[0].id !== previousLeaderRef.current) {
         const oldLeader = ts.find(t => t.id === previousLeaderRef.current);
@@ -1025,6 +1111,9 @@ function HostGame({ sessionId, onFinish, onStop }) {
     const teamRow = teams.find(t => t.id === ans.team_id);
     if (!teamRow) return;
 
+    reviewingIdsRef.current.add(ans.id);
+    reviewingIdsRef.current.add(teamRow.id);
+
     const basePoints = question.points || 100;
     const limitMs = Math.max(1000, (question.time_limit_sec || 20) * 1000);
     const responseMs = ans.response_ms || limitMs;
@@ -1052,18 +1141,25 @@ function HostGame({ sessionId, onFinish, onStop }) {
       speed_bonus_pct: speedPct,
     };
 
-    let { error } = await supabase.from('answers').update(patch).eq('id', ans.id);
-    if (error && /review_status/i.test(error.message || '')) {
-      const fallback = { ...patch };
-      delete fallback.review_status;
-      ({ error } = await supabase.from('answers').update(fallback).eq('id', ans.id));
+    try {
+      let { error } = await supabase.from('answers').update(patch).eq('id', ans.id);
+      if (error && /review_status/i.test(error.message || '')) {
+        const fallback = { ...patch };
+        delete fallback.review_status;
+        ({ error } = await supabase.from('answers').update(fallback).eq('id', ans.id));
+      }
+      if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
+
+      await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
+
+      setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
+      setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
+    } finally {
+      setTimeout(() => {
+        reviewingIdsRef.current.delete(ans.id);
+        reviewingIdsRef.current.delete(teamRow.id);
+      }, 1500);
     }
-    if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
-
-    await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
-
-    setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
-    setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
   };
 
   const nextQuestion = async () => {
