@@ -66,38 +66,38 @@ function SpotifyBlindBox({ trackId, value, onChange, editable = false, revealTit
           />
           {!revealTitle && (
             <>
-              {/* Blokkeert titel/artiest/link rechtsboven en links, maar laat de play-knop onderaan/links-onder bereikbaar */}
+              {/* Balk over albumhoes + titel/artiest; laat linksonder ruimte voor Play */}
               <div
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
                   top: 0,
-                  left: 56,
+                  left: 0,
                   right: 0,
-                  height: 44,
-                  background: 'rgba(15, 23, 42, 0.96)',
+                  height: 54,
+                  background: 'rgba(15, 23, 42, 0.97)',
                   backdropFilter: 'blur(8px)',
                   display: 'flex',
                   alignItems: 'center',
-                  paddingLeft: 12,
+                  paddingLeft: 14,
                   color: '#cbd5e1',
-                  fontSize: '0.8rem',
+                  fontSize: '0.82rem',
                   fontWeight: 700,
                   pointerEvents: 'auto',
                   userSelect: 'none',
                 }}
               >
-                🔒 Nummer verborgen voor spelers — druk links op Play
+                🔒 Nummer verborgen voor spelers — druk linksonder op Play
               </div>
               <div
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
                   bottom: 0,
-                  left: 56,
+                  left: 72,
                   right: 0,
-                  height: 16,
-                  background: 'rgba(15, 23, 42, 0.96)',
+                  height: 26,
+                  background: 'rgba(15, 23, 42, 0.97)',
                   pointerEvents: 'auto',
                 }}
               />
