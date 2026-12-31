@@ -47,7 +47,7 @@ export default function AdminScreen({ go }) {
         </div>
         <div className="card">
           <h2>✏️ Quizzen beheren</h2>
-          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto&apos;s, audio</p>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, volgorde slepen, foto&apos;s, audio</p>
           <button type="button" className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
         </div>
         <div className="card">
@@ -116,12 +116,17 @@ function EditQuizScreen({ quiz, onBack }) {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [jumpTo, setJumpTo] = useState('');
+  const [draggedIndex, setDraggedIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
+  const [orderDirty, setOrderDirty] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
   const questionRefs = useRef({});
 
   const load = async () => {
     setLoading(true);
     const { data } = await supabase.from('questions').select('*').eq('quiz_id', quiz.id).order('position');
     setQuestions(data || []);
+    setOrderDirty(false);
     setLoading(false);
   };
 
@@ -143,6 +148,36 @@ function EditQuizScreen({ quiz, onBack }) {
     const { error } = await supabase.from('questions').delete().eq('id', q.id);
     if (error) { alert('Fout bij verwijderen: ' + error.message); return; }
     load();
+  };
+
+  const moveQuestion = (fromIdx, toIdx) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= questions.length) return;
+    setQuestions(prev => {
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return copy;
+    });
+    setOrderDirty(true);
+  };
+
+  const saveOrder = async () => {
+    setSavingOrder(true);
+    try {
+      const results = await Promise.all(
+        questions.map((q, idx) =>
+          supabase.from('questions').update({ position: idx }).eq('id', q.id)
+        )
+      );
+      const failed = results.find(r => r.error);
+      if (failed?.error) throw failed.error;
+      setOrderDirty(false);
+      await load();
+    } catch (err) {
+      alert('Fout bij opslaan van volgorde: ' + err.message);
+    } finally {
+      setSavingOrder(false);
+    }
   };
 
   const jumpToQuestion = () => {
@@ -198,8 +233,25 @@ function EditQuizScreen({ quiz, onBack }) {
             </button>
           </div>
           <p style={{ fontSize: '0.75rem', color: '#cbd5e1', marginTop: 8, marginBottom: 0 }}>
-            💡 Typ een nummer en druk Enter
+            💡 Typ een nummer en druk Enter — of sleep vragen aan ⠿ om de volgorde te wijzigen
           </p>
+        </div>
+      )}
+
+      {orderDirty && (
+        <div className="card" style={{ border: '1px solid #fbbf24', marginBottom: 14 }}>
+          <p style={{ marginBottom: 10, color: '#fbbf24', fontWeight: 700 }}>
+            Volgorde gewijzigd — nog niet opgeslagen
+          </p>
+          <button
+            type="button"
+            className="btn btn-success"
+            disabled={savingOrder}
+            onClick={saveOrder}
+            style={{ marginBottom: 0 }}
+          >
+            {savingOrder ? 'Volgorde opslaan...' : '💾 Volgorde opslaan'}
+          </button>
         </div>
       )}
 
@@ -209,24 +261,81 @@ function EditQuizScreen({ quiz, onBack }) {
         <div className="card center">Geen vragen.</div>
       ) : (
         questions.map((q, i) => (
-          <div key={q.id} ref={el => { questionRefs.current[q.id] = el; }} className="card" style={{ transition: 'box-shadow 0.3s ease' }}>
+          <div
+            key={q.id}
+            ref={el => { questionRefs.current[q.id] = el; }}
+            className="card"
+            draggable
+            onDragStart={() => setDraggedIndex(i)}
+            onDragOver={e => {
+              e.preventDefault();
+              if (dragOverIndex !== i) setDragOverIndex(i);
+            }}
+            onDragLeave={() => {
+              if (dragOverIndex === i) setDragOverIndex(null);
+            }}
+            onDrop={e => {
+              e.preventDefault();
+              if (draggedIndex !== null) moveQuestion(draggedIndex, i);
+              setDraggedIndex(null);
+              setDragOverIndex(null);
+            }}
+            onDragEnd={() => {
+              setDraggedIndex(null);
+              setDragOverIndex(null);
+            }}
+            style={{
+              transition: 'box-shadow 0.2s ease, opacity 0.2s ease',
+              opacity: draggedIndex === i ? 0.55 : 1,
+              border: dragOverIndex === i ? '2px dashed #fbbf24' : undefined,
+              cursor: 'grab',
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ marginBottom: 4 }}>
-                  {q.round_name ? `[${q.round_name}] ` : q.round_number ? `[R${q.round_number}] ` : ''}#{i + 1}
-                </h3>
-                <p style={{ fontSize: '0.9rem', marginBottom: 6 }}>{q.question_text}</p>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                  {q.points} pts · {q.time_limit_sec}s · {q.question_type}
-                  {q.question_type === 'estimate' && ` (±${q.tolerance_pct ?? 10}%)`}
-                  {q.image_url && ' · 📸'}
-                  {q.explanation_image_url && ' · 🖼️💡'}
-                  {q.audio_url && ' · 🎵'}
-                  {q.explanation && ' · 💡'}
-                  {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1 }}>
+                <span
+                  title="Sleep om te verplaatsen"
+                  style={{ color: '#94a3b8', fontSize: '1.25rem', userSelect: 'none', paddingTop: 2 }}
+                >
+                  ⠿
+                </span>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ marginBottom: 4 }}>
+                    {q.round_name ? `[${q.round_name}] ` : q.round_number ? `[R${q.round_number}] ` : ''}#{i + 1}
+                  </h3>
+                  <p style={{ fontSize: '0.9rem', marginBottom: 6 }}>{q.question_text}</p>
+                  <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                    {q.points} pts · {q.time_limit_sec}s · {q.question_type}
+                    {q.question_type === 'estimate' && ` (±${q.tolerance_pct ?? 10}%)`}
+                    {q.image_url && ' · 📸'}
+                    {q.explanation_image_url && ' · 🖼️💡'}
+                    {q.audio_url && ' · 🎵'}
+                    {q.explanation && ' · 💡'}
+                    {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
+                  </div>
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ width: 'auto', padding: '6px 10px', marginBottom: 0 }}
+                  disabled={i === 0}
+                  onClick={() => moveQuestion(i, i - 1)}
+                  title="Omhoog"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ width: 'auto', padding: '6px 10px', marginBottom: 0 }}
+                  disabled={i === questions.length - 1}
+                  onClick={() => moveQuestion(i, i + 1)}
+                  title="Omlaag"
+                >
+                  ↓
+                </button>
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -1563,6 +1672,8 @@ function CreateQuizScreen({ onBack }) {
   const [explanationImagePreview, setExplanationImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [draggedIndex, setDraggedIndex] = useState(null);
+  const [dragOverIndex, setDragOverIndex] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -1586,6 +1697,20 @@ function CreateQuizScreen({ onBack }) {
 
   const handleExplanationImage = (e) => {
     setExplanationImageFile(e.target.files?.[0] || null);
+  };
+
+  const moveDraftQuestion = (fromIdx, toIdx) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= questions.length) return;
+    setQuestions(prev => {
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return copy;
+    });
+  };
+
+  const removeDraftQuestion = (idx) => {
+    setQuestions(prev => prev.filter((_, i) => i !== idx));
   };
 
   const addQuestion = () => {
@@ -1772,9 +1897,74 @@ function CreateQuizScreen({ onBack }) {
       {questions.length > 0 && (
         <div className="card">
           <h3>Toegevoegde vragen ({questions.length})</h3>
+          <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: 10 }}>
+            Sleep aan ⠿ of gebruik ↑/↓ om de volgorde te bepalen
+          </p>
           {questions.map((q, i) => (
-            <div key={i} className="team-row">
-              <span><strong>{i + 1}.</strong> [R{q.round_number}] {q.question_text}</span>
+            <div
+              key={i}
+              className="team-row"
+              draggable
+              onDragStart={() => setDraggedIndex(i)}
+              onDragOver={e => {
+                e.preventDefault();
+                if (dragOverIndex !== i) setDragOverIndex(i);
+              }}
+              onDragLeave={() => {
+                if (dragOverIndex === i) setDragOverIndex(null);
+              }}
+              onDrop={e => {
+                e.preventDefault();
+                if (draggedIndex !== null) moveDraftQuestion(draggedIndex, i);
+                setDraggedIndex(null);
+                setDragOverIndex(null);
+              }}
+              onDragEnd={() => {
+                setDraggedIndex(null);
+                setDragOverIndex(null);
+              }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                opacity: draggedIndex === i ? 0.55 : 1,
+                border: dragOverIndex === i ? '1px dashed #fbbf24' : undefined,
+                cursor: 'grab',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+                <span style={{ color: '#94a3b8', userSelect: 'none' }}>⠿</span>
+                <span><strong>{i + 1}.</strong> [R{q.round_number}] {q.question_text}</span>
+              </span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ width: 'auto', padding: '4px 8px', marginBottom: 0 }}
+                  disabled={i === 0}
+                  onClick={() => moveDraftQuestion(i, i - 1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ width: 'auto', padding: '4px 8px', marginBottom: 0 }}
+                  disabled={i === questions.length - 1}
+                  onClick={() => moveDraftQuestion(i, i + 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  style={{ width: 'auto', padding: '4px 8px', marginBottom: 0 }}
+                  onClick={() => removeDraftQuestion(i)}
+                >
+                  🗑️
+                </button>
+              </div>
             </div>
           ))}
         </div>
