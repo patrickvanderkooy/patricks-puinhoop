@@ -66,7 +66,6 @@ function SpotifyBlindBox({ trackId, value, onChange, editable = false, revealTit
           />
           {!revealTitle && (
             <>
-              {/* Dek alles af behalve rechtsonder (play-knop) */}
               <div
                 aria-hidden="true"
                 style={{
@@ -1989,6 +1988,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
 function Podium({ sessionId }) {
   const [teams, setTeams] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [revealIndex, setRevealIndex] = useState(-1);
   const [showWinner, setShowWinner] = useState(false);
   const startedSessionRef = useRef(null);
@@ -1997,20 +1998,46 @@ function Podium({ sessionId }) {
   useEffect(() => {
     let cancelled = false;
     const loadTeams = async () => {
-      const { data } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
-      if (!cancelled) setTeams(data || []);
+      const { data, error } = await supabase
+        .from('teams')
+        .select('*')
+        .eq('session_id', sessionId)
+        .order('score', { ascending: false });
+      if (cancelled) return;
+      if (error) {
+        setLoadError(error.message || 'Kon eindstand niet laden');
+        setLoaded(true);
+        return;
+      }
+      setLoadError('');
+      setTeams(data || []);
+      setLoaded(true);
     };
     loadTeams();
-    const refresh = setTimeout(loadTeams, 800);
+    const interval = setInterval(loadTeams, 2500);
     return () => {
       cancelled = true;
-      clearTimeout(refresh);
+      clearInterval(interval);
     };
   }, [sessionId]);
 
   useEffect(() => {
-    if (teams.length === 0 || startedSessionRef.current === sessionId) return;
+    if (!loaded) return;
+    if (teams.length === 0) {
+      setShowWinner(true);
+      return;
+    }
+    if (startedSessionRef.current === sessionId) return;
     startedSessionRef.current = sessionId;
+
+    if (teams.length === 1) {
+      setRevealIndex(0);
+      setShowWinner(true);
+      playWin();
+      applauseTimeoutRef.current = setTimeout(() => playApplause(), 400);
+      return;
+    }
+
     playDrumroll();
     let current = teams.length - 1;
     const interval = setInterval(() => {
@@ -2023,14 +2050,45 @@ function Podium({ sessionId }) {
         playWin();
         applauseTimeoutRef.current = setTimeout(() => playApplause(), 500);
       }
-    }, 1200);
+    }, 1000);
+
+    const safetyTimeout = setTimeout(() => {
+      clearInterval(interval);
+      setRevealIndex(0);
+      setShowWinner(true);
+    }, Math.max(2500, teams.length * 1000 + 1200));
+
     return () => {
       clearInterval(interval);
+      clearTimeout(safetyTimeout);
       if (applauseTimeoutRef.current) clearTimeout(applauseTimeoutRef.current);
     };
-  }, [teams, sessionId]);
+  }, [loaded, teams, sessionId]);
 
-  if (teams.length === 0) return <p>Geen teams...</p>;
+  if (!loaded) {
+    return (
+      <div className="card center" style={{ padding: 30 }}>
+        <p style={{ fontSize: '2rem', marginBottom: 10 }}>🥁</p>
+        <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700 }}>De uitslag komt eraan...</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="card center" style={{ padding: 24 }}>
+        <p style={{ color: '#f87171', fontWeight: 700 }}>Kon uitslag niet laden: {loadError}</p>
+      </div>
+    );
+  }
+
+  if (teams.length === 0) {
+    return (
+      <div className="card center" style={{ padding: 24 }}>
+        <p style={{ color: '#94a3b8' }}>Geen teams gevonden voor deze sessie.</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -2038,15 +2096,13 @@ function Podium({ sessionId }) {
       <h2 style={{ textAlign: 'center', marginBottom: 20 }}>🏆 Einduitslag</h2>
 
       {!showWinner && (
-        <div className="card center" style={{ padding: 30 }}>
-          <p style={{ fontSize: '2rem', marginBottom: 10 }}>🥁</p>
-          <p style={{ fontSize: '1.2rem', color: '#fbbf24', fontWeight: 700 }}>
-            {revealIndex >= 0 ? 'Tromgeroffel...' : 'De uitslag komt eraan...'}
-          </p>
+        <div className="card center" style={{ padding: 24, marginBottom: 16 }}>
+          <p style={{ fontSize: '1.6rem', marginBottom: 6 }}>🥁</p>
+          <p style={{ fontSize: '1.1rem', color: '#fbbf24', fontWeight: 700 }}>Tromgeroffel...</p>
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 12, height: 280 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', gap: 12, minHeight: 220, flexWrap: 'wrap' }}>
         {teams.map((t, i) => {
           if (i > revealIndex && !showWinner) return null;
           const isFirst = i === 0;
@@ -2054,7 +2110,7 @@ function Podium({ sessionId }) {
           const isThird = i === 2;
           const height = isFirst ? 240 : isSecond ? 180 : isThird ? 140 : 100;
           const bg = isFirst ? '#fbbf24' : isSecond ? '#94a3b8' : isThird ? '#d97706' : '#475569';
-          const medal = isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : '';
+          const medal = isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : `#${i + 1}`;
           return (
             <div
               key={t.id}
@@ -2074,7 +2130,7 @@ function Podium({ sessionId }) {
             >
               <div style={{ fontSize: isFirst ? '3rem' : '2rem' }}>{t.emoji}</div>
               <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{t.name}</div>
-              <div style={{ fontSize: isFirst ? '1.8rem' : '1.4rem', fontWeight: 900, color: '#0f172a' }}>{t.score}</div>
+              <div style={{ fontSize: isFirst ? '1.8rem' : '1.4rem', fontWeight: 900, color: '#0f172a' }}>{t.score || 0}</div>
               <div style={{ fontSize: isFirst ? '2rem' : '1.2rem' }}>{medal}</div>
             </div>
           );
@@ -2085,7 +2141,7 @@ function Podium({ sessionId }) {
         <div className="card center" style={{ marginTop: 20, background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.2))', border: '1px solid #fbbf24' }}>
           <p style={{ fontSize: '1.5rem', marginBottom: 8 }}>🎉 GEFELICITEERD! 🎉</p>
           <p style={{ fontSize: '1.3rem', fontWeight: 800 }}>👑 {teams[0].emoji} {teams[0].name} wint!</p>
-          <p style={{ fontSize: '1.1rem', color: '#fbbf24', marginTop: 8 }}>Score: {teams[0].score} punten</p>
+          <p style={{ fontSize: '1.1rem', color: '#fbbf24', marginTop: 8 }}>Score: {teams[0].score || 0} punten</p>
         </div>
       )}
     </div>
