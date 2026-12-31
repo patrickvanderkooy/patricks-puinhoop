@@ -47,7 +47,7 @@ export default function AdminScreen({ go }) {
         </div>
         <div className="card">
           <h2>✏️ Quizzen beheren</h2>
-          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto&apos;s, muziek</p>
+          <p style={{ color: '#94a3b8', marginBottom: 16 }}>Vragen aanpassen, antwoorden, foto&apos;s, audio</p>
           <button type="button" className="btn btn-warning" onClick={() => setMode('manage')}>Quizzen beheren</button>
         </div>
         <div className="card">
@@ -223,7 +223,6 @@ function EditQuizScreen({ quiz, onBack }) {
                   {q.explanation_image_url && ' · 🖼️💡'}
                   {q.audio_url && ' · 🎵'}
                   {q.explanation && ' · 💡'}
-                  {q.spotify_track_id && ' · 🎧'}
                   {q.image_zoom > 0 && ` · 🔍${q.image_zoom}%`}
                 </div>
               </div>
@@ -272,9 +271,6 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
   const [imageOffsetX, setImageOffsetX] = useState(question.image_offset_x || 0);
   const [imageOffsetY, setImageOffsetY] = useState(question.image_offset_y || 0);
   const [audioUrl, setAudioUrl] = useState(question.audio_url || '');
-  const [spotifyUrl, setSpotifyUrl] = useState(
-    question.spotify_track_id ? `https://open.spotify.com/track/${question.spotify_track_id}` : ''
-  );
   const [imageFile, setImageFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -313,12 +309,6 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
     return supabase.storage.from(bucket).getPublicUrl(fileName).data.publicUrl;
   };
 
-  const extractSpotifyId = (url) => {
-    if (!url) return null;
-    const m = url.match(/track\/([a-zA-Z0-9]+)/);
-    return m ? m[1] : url.trim();
-  };
-
   const save = async () => {
     if (!qText.trim()) { alert('Vul een vraag in'); return; }
     setSaving(true);
@@ -344,7 +334,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
         explanation_image_url: newExplanationImageUrl || null,
         image_url: newImageUrl || null,
         audio_url: newAudioUrl || null,
-        spotify_track_id: extractSpotifyId(spotifyUrl),
+        spotify_track_id: null,
         correct_value: qType === 'estimate' && !Number.isNaN(parsedEstimate) ? parsedEstimate : null,
         tolerance_pct: qType === 'estimate' ? tolerancePct : null,
         image_zoom: imageZoom,
@@ -409,20 +399,6 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
             <div style={{ marginBottom: 12 }}>
               <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>🎵 Audio</p>
               <audio controls src={previewAud} style={{ width: '100%' }} />
-            </div>
-          )}
-          {spotifyUrl && (
-            <div style={{ marginBottom: 12 }}>
-              <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: 6 }}>🎧 Spotify (test)</p>
-              <iframe
-                src={`https://open.spotify.com/embed/track/${extractSpotifyId(spotifyUrl)}?utm_source=generator&theme=0`}
-                width="100%"
-                height="152"
-                frameBorder="0"
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                style={{ borderRadius: 12 }}
-              />
             </div>
           )}
           <div className="question" style={{ fontSize: '1.15rem', marginBottom: 14 }}>{qText || '(Vraagtekst)'}</div>
@@ -557,11 +533,6 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               Verwijder huidig geluid
             </button>
           )}
-        </div>
-
-        <div style={{ marginTop: 12 }}>
-          <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🎧 Spotify-link (optioneel)</label>
-          <input placeholder="https://open.spotify.com/track/..." value={spotifyUrl} onChange={e => setSpotifyUrl(e.target.value)} />
         </div>
       </div>
 
@@ -831,7 +802,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [timeExpired, setTimeExpired] = useState(false);
   const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
   const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
-  const [revealSpotifyInfo, setRevealSpotifyInfo] = useState(false);
   const [explanationZoomed, setExplanationZoomed] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
@@ -889,7 +859,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
     setAnswers([]);
-    setRevealSpotifyInfo(false);
     setExplanationZoomed(false);
   }, [question?.id]);
 
@@ -942,11 +911,56 @@ function HostGame({ sessionId, onFinish, onStop }) {
     return () => { cancelled = true; clearInterval(interval); };
   }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
 
+  const reviewOpenAnswer = async (ans, approve) => {
+    if (!ans || !question) return;
+    const teamRow = teams.find(t => t.id === ans.team_id);
+    if (!teamRow) return;
+
+    const basePoints = question.points || 100;
+    const limitMs = Math.max(1000, (question.time_limit_sec || 20) * 1000);
+    const responseMs = ans.response_ms || limitMs;
+
+    let newPoints = 0;
+    let speedPct = 0;
+    if (approve) {
+      speedPct = sessionFlags.speedBonus
+        ? Math.max(0, Math.min(50, Math.round(((limitMs - responseMs) / limitMs) * 50)))
+        : 0;
+      const nextStreak = (teamRow.streak || 0) + 1;
+      const streakBonus = nextStreak > 0 && nextStreak % 3 === 0 ? Math.round(basePoints * 0.5) : 0;
+      newPoints = Math.round(basePoints * (1 + speedPct / 100)) + streakBonus;
+    }
+
+    const prevPoints = ans.points_earned || 0;
+    const deltaPoints = newPoints - prevPoints;
+    const nextScore = Math.max(0, (teamRow.score || 0) + deltaPoints);
+    const nextStreak = approve ? (teamRow.streak || 0) + 1 : 0;
+
+    const patch = {
+      is_correct: approve,
+      review_status: approve ? 'approved' : 'rejected',
+      points_earned: newPoints,
+      speed_bonus_pct: speedPct,
+    };
+
+    let { error } = await supabase.from('answers').update(patch).eq('id', ans.id);
+    if (error && /review_status/i.test(error.message || '')) {
+      const fallback = { ...patch };
+      delete fallback.review_status;
+      ({ error } = await supabase.from('answers').update(fallback).eq('id', ans.id));
+    }
+    if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
+
+    await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
+
+    setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
+    setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
+  };
+
   const nextQuestion = async () => {
     setTimerRunning(false);
     setAllDoneSoundPlayed(false);
     setPerfectSoundPlayed(false);
-    setRevealSpotifyInfo(false);
     setExplanationZoomed(false);
 
     const next = currentIndex + 1;
@@ -982,32 +996,77 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
   if (showRules) {
     return (
-      <div className="podium-overlay">
+      <div className="podium-overlay" style={{ padding: '24px 16px' }}>
         <div className="confetti">🎉✨🎊</div>
-        <div className="title" style={{ fontSize: '2rem' }}>De Regels</div>
-        <div className="card">
-          <h3>📋 Zo werkt het</h3>
-          <ul style={{ listStyle: 'none', padding: 0, lineHeight: 1.8, color: '#cbd5e1' }}>
-            <li>✅ <strong>Goed antwoord</strong> = punten</li>
-            <li>⚡ <strong>Snelheidsbonus</strong>: {sessionFlags.speedBonus ? 'AAN' : 'UIT'}</li>
-            <li>🔀 <strong>Vragen door elkaar</strong>: {sessionFlags.shuffleQuestions ? 'AAN' : 'UIT'}</li>
-            <li>🔀 <strong>Opties door elkaar</strong>: {sessionFlags.shuffleOptions ? 'AAN (let op: volgorde volgt database)' : 'UIT'}</li>
-            <li>🔥 <strong>3 op rij goed</strong> = +50% bonus</li>
-            <li>🃏 <strong>1 Joker</strong> per team</li>
-            <li>🎯 <strong>Schattingsvragen</strong> = binnen tolerantie</li>
-          </ul>
+        <div className="title" style={{ fontSize: '2.2rem', marginBottom: 6 }}>Spelregels &amp; Hulplijnen</div>
+        <p style={{ color: '#cbd5e1', textAlign: 'center', marginBottom: 20, fontSize: '1rem' }}>
+          Lees dit even samen door voordat we beginnen!
+        </p>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: 12,
+            maxWidth: 920,
+            margin: '0 auto 20px auto',
+          }}
+        >
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(52, 211, 153, 0.4)' }}>
+            <h3 style={{ marginBottom: 6, color: '#34d399' }}>✅ Punten &amp; Streak</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Elk goed antwoord levert punten op. <strong>3 vragen op rij goed?</strong> Dan pak je <strong>+50% streak-bonus</strong>!
+            </p>
+          </div>
+
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(251, 191, 36, 0.4)' }}>
+            <h3 style={{ marginBottom: 6, color: '#fbbf24' }}>⚡ Snelheidsbonus</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Status: <strong>{sessionFlags.speedBonus ? 'AAN' : 'UIT'}</strong>. Hoe sneller je drukt bij een goed antwoord, hoe hoger je bonus (tot +50%).
+            </p>
+          </div>
+
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(168, 85, 247, 0.4)' }}>
+            <h3 style={{ marginBottom: 6, color: '#c084fc' }}>🃏 Joker (1× per team)</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Zet je in vóór je antwoord geeft. Goed = <strong>1,5× punten</strong>. Fout = toch <strong>50% vangnet</strong>!
+            </p>
+          </div>
+
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(59, 130, 246, 0.45)' }}>
+            <h3 style={{ marginBottom: 6, color: '#60a5fa' }}>✂️ 50/50 (1× per team)</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Alleen bij <strong>meerkeuzevragen</strong>. Streept direct <strong>2 foute antwoorden</strong> weg op je scherm.
+            </p>
+          </div>
+
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(249, 115, 22, 0.4)' }}>
+            <h3 style={{ marginBottom: 6, color: '#fb923c' }}>🎯 Schattingsvragen</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Vul een getal in. Zit je binnen de toegestane afwijking? Dan is hij gewoon goed!
+            </p>
+          </div>
+
+          <div className="card" style={{ marginBottom: 0, border: '1px solid rgba(236, 72, 153, 0.4)' }}>
+            <h3 style={{ marginBottom: 6, color: '#f472b6' }}>🎧 Open / Audio-vragen</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.5, margin: 0 }}>
+              Typ het antwoord in. De host keurt daarna handmatig goed of af — kleine typfoutjes worden dus niet afgestraft.
+            </p>
+          </div>
         </div>
-        <div className="card center">
+
+        <div className="card center" style={{ maxWidth: 420, margin: '0 auto' }}>
           <button
             type="button"
             className="btn btn-success"
+            style={{ fontSize: '1.1rem', padding: '14px 20px', marginBottom: 0 }}
             onClick={async () => {
               setShowRules(false);
               playStart();
               await supabase.from('sessions').update({ current_question_index: 0 }).eq('id', sessionId);
             }}
           >
-            🚀 Start de quiz
+            🚀 Start de quiz!
           </button>
         </div>
       </div>
@@ -1087,7 +1146,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const answeredCount = answeredTeamIds.length;
   const allTeamsAnswered = totalTeams > 0 && answeredCount >= totalTeams;
   const canAdvance = totalTeams === 0 || allTeamsAnswered || timeExpired;
-  const canRevealSpotify = allTeamsAnswered || timeExpired;
   const correctLetter = String.fromCharCode(65 + (question.correct_index || 0));
 
   const missingTeams = teams.filter(t => !answeredTeamIds.includes(t.id));
@@ -1181,83 +1239,14 @@ function HostGame({ sessionId, onFinish, onStop }) {
                 <audio controls src={question.audio_url} style={{ width: '100%' }} />
               </div>
             )}
-            {question.spotify_track_id && (
-              <div
-                style={{
-                  position: 'relative',
-                  borderRadius: 12,
-                  marginBottom: 10,
-                  overflow: 'hidden',
-                  border: '1px solid rgba(30, 215, 96, 0.4)',
-                  background: '#0f172a',
-                }}
-              >
-                <iframe
-                  src={`https://open.spotify.com/embed/track/${question.spotify_track_id}?utm_source=generator&theme=0`}
-                  width="100%"
-                  height="152"
-                  frameBorder="0"
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                  style={{ display: 'block', borderRadius: 12 }}
-                />
-
-                {!revealSpotifyInfo && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 52,
-                      background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.99), rgba(20, 83, 45, 0.98))',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      padding: 12,
-                      textAlign: 'center',
-                      zIndex: 2,
-                    }}
-                  >
-                    <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#34d399' }}>
-                      🎧 Blind muziekfragment
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-                      Druk onderaan op Play om te starten
-                    </div>
-                    {canRevealSpotify && (
-                      <button
-                        type="button"
-                        className="btn btn-warning"
-                        onClick={() => setRevealSpotifyInfo(true)}
-                        style={{ width: 'auto', padding: '6px 14px', fontSize: '0.8rem', marginTop: 4, marginBottom: 0 }}
-                      >
-                        🔓 Onthul nummer
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {revealSpotifyInfo && (
-                  <div style={{ textAlign: 'center', padding: '6px 0' }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => setRevealSpotifyInfo(false)}
-                      style={{ width: 'auto', padding: '4px 12px', fontSize: '0.75rem', marginBottom: 0 }}
-                    >
-                      🙈 Verberg weer
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
             <div className="question" style={{ fontSize: '1.1rem', marginBottom: 10 }}>{question.question_text}</div>
             {question.question_type === 'estimate' ? (
               <div className="center">
                 <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Spelers voeren een getal in (±{question.tolerance_pct ?? 10}%)</p>
+              </div>
+            ) : question.question_type === 'open' ? (
+              <div className="center">
+                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Open vraag — keur antwoorden rechts goed of af</p>
               </div>
             ) : (
               question.options && question.options.map((opt, i) => (
@@ -1281,6 +1270,10 @@ function HostGame({ sessionId, onFinish, onStop }) {
                 {question.question_type === 'estimate' ? (
                   <p style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>
                     ✅ Juiste antwoord: <strong>{question.correct_value}</strong> (±{question.tolerance_pct ?? 10}%)
+                  </p>
+                ) : question.question_type === 'open' ? (
+                  <p style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>
+                    ✅ Verwacht antwoord: <strong>{question.correct_answer || '(handmatig beoordelen)'}</strong>
                   </p>
                 ) : (
                   <p style={{ fontWeight: 700, color: '#34d399', fontSize: '0.9rem' }}>
@@ -1381,8 +1374,11 @@ function HostGame({ sessionId, onFinish, onStop }) {
             ) : (
               teams.map(t => {
                 const a = answers.find(ans => ans.team_id === t.id);
-                const status = a ? (a.is_correct ? '✅' : '❌') : '⏳';
-                const bg = a ? (a.is_correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)') : 'rgba(148,163,184,0.15)';
+                const isPending = a?.review_status === 'pending';
+                const status = a ? (isPending ? '🎧' : a.is_correct ? '✅' : '❌') : '⏳';
+                const bg = a
+                  ? (isPending ? 'rgba(251,191,36,0.22)' : a.is_correct ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)')
+                  : 'rgba(148,163,184,0.15)';
                 const isFastest = fastestAnswer && a && fastestAnswer.team_id === t.id && allTeamsAnswered;
                 return (
                   <div
@@ -1406,12 +1402,41 @@ function HostGame({ sessionId, onFinish, onStop }) {
                         <span>
                           {question.question_type === 'estimate'
                             ? `📝 ${a.answer_value ?? a.answer_index}`
-                            : `Keuze: ${String.fromCharCode(65 + a.answer_index)}`}
+                            : question.question_type === 'open'
+                              ? `🎧 ${a.answer_value || ''}`
+                              : `Keuze: ${String.fromCharCode(65 + a.answer_index)}`}
                           {' · '}
                           <span style={{ color: '#fbbf24' }}>+{a.points_earned} pt</span>
                           {sessionFlags.speedBonus && a.speed_bonus_pct > 0 && <span style={{ color: '#34d399' }}> ⚡{a.speed_bonus_pct}%</span>}
                         </span>
                         <span style={{ color: '#94a3b8' }}>{Math.round(a.response_ms / 100) / 10}s</span>
+                      </div>
+                    )}
+                    {question.question_type === 'open' && a && (
+                      <div style={{ marginTop: 6 }}>
+                        {question.correct_answer && (
+                          <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginBottom: 4 }}>
+                            Verwacht: {question.correct_answer}
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-success"
+                            style={{ padding: '4px 10px', fontSize: '0.75rem', marginBottom: 0 }}
+                            onClick={() => reviewOpenAnswer(a, true)}
+                          >
+                            ✅ Goedkeuren
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            style={{ padding: '4px 10px', fontSize: '0.75rem', marginBottom: 0 }}
+                            onClick={() => reviewOpenAnswer(a, false)}
+                          >
+                            ❌ Afkeuren
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

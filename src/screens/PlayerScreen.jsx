@@ -40,6 +40,8 @@ export default function PlayerScreen({ go }) {
   const [progress, setProgress] = useState({ answered: 0, total: 0 });
   const [lastRevealedAnswer, setLastRevealedAnswer] = useState(null);
   const [useJoker, setUseJoker] = useState(false);
+  const [removedOptions, setRemovedOptions] = useState([]);
+  const [fiftyFiftyUsedThisQ, setFiftyFiftyUsedThisQ] = useState(false);
   const [error, setError] = useState('');
   const [syncError, setSyncError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -96,6 +98,8 @@ export default function PlayerScreen({ go }) {
         setSelectedOption(null);
         setOpenAnswer('');
         setUseJoker(false);
+        setRemovedOptions([]);
+        setFiftyFiftyUsedThisQ(false);
         setSyncError('');
         questionStartRef.current = Date.now();
       }
@@ -248,6 +252,7 @@ export default function PlayerScreen({ go }) {
       score: 0,
       streak: 0,
       jokers: 1,
+      fifty_fifty: 1,
     };
 
     let { data: newTeam, error: teamErr } = await supabase
@@ -256,8 +261,10 @@ export default function PlayerScreen({ go }) {
       .select()
       .single();
 
-    if (teamErr && /members/i.test(teamErr.message || '')) {
-      const retry = await supabase.from('teams').insert(basePayload).select().single();
+    if (teamErr && /(members|fifty_fifty)/i.test(teamErr.message || '')) {
+      const fallback = { ...basePayload };
+      if (/fifty_fifty/i.test(teamErr.message || '')) delete fallback.fifty_fifty;
+      const retry = await supabase.from('teams').insert(fallback).select().single();
       newTeam = retry.data;
       teamErr = retry.error;
     }
@@ -271,8 +278,34 @@ export default function PlayerScreen({ go }) {
     setTeam({
       ...newTeam,
       members: normalizeMembers(newTeam.members).length > 0 ? normalizeMembers(newTeam.members) : cleanMembers,
+      fifty_fifty: newTeam.fifty_fifty ?? 1,
     });
     applySessionState(sess, qs || []);
+  };
+
+  const activateFiftyFifty = async () => {
+    if (!currentQuestion || !team || submittedAnswer || fiftyFiftyUsedThisQ) return;
+    if ((team.fifty_fifty ?? 0) <= 0) return;
+    if (currentQuestion.question_type !== 'multiple_choice' || !Array.isArray(currentQuestion.options) || currentQuestion.options.length < 4) return;
+
+    const wrongIndices = currentQuestion.options
+      .map((_, i) => i)
+      .filter((i) => i !== (currentQuestion.correct_index ?? 0));
+
+    // Kies 2 willekeurige foute antwoorden om weg te strepen
+    const shuffled = [...wrongIndices].sort(() => Math.random() - 0.5);
+    const toRemove = shuffled.slice(0, 2);
+
+    setRemovedOptions(toRemove);
+    setFiftyFiftyUsedThisQ(true);
+
+    const nextCount = Math.max(0, (team.fifty_fifty ?? 1) - 1);
+    setTeam((prev) => ({ ...prev, fifty_fifty: nextCount }));
+
+    await supabase
+      .from('teams')
+      .update({ fifty_fifty: nextCount })
+      .eq('id', team.id);
   };
 
   const submitAnswer = async (choiceIndex = null) => {
@@ -527,6 +560,14 @@ export default function PlayerScreen({ go }) {
     return <div className="card center"><p>Wachten op de volgende vraag...</p></div>;
   }
 
+  const canUseFiftyFifty =
+    !submittedAnswer &&
+    !fiftyFiftyUsedThisQ &&
+    (team?.fifty_fifty ?? 0) > 0 &&
+    currentQuestion.question_type === 'multiple_choice' &&
+    Array.isArray(currentQuestion.options) &&
+    currentQuestion.options.length >= 4;
+
   return (
     <div>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 12 }}>
@@ -568,15 +609,29 @@ export default function PlayerScreen({ go }) {
 
         <div className="question">{currentQuestion.question_text}</div>
 
-        {!submittedAnswer && (team?.jokers || 0) > 0 && (
-          <button
-            type="button"
-            className={useJoker ? 'btn btn-warning' : 'btn btn-ghost'}
-            onClick={() => setUseJoker((prev) => !prev)}
-            style={{ marginBottom: 12 }}
-          >
-            {useJoker ? '🃏 Joker staat AAN (+50% vangnet)' : `🃏 Gebruik Joker (${team.jokers} over)`}
-          </button>
+        {!submittedAnswer && ((team?.jokers || 0) > 0 || canUseFiftyFifty) && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            {(team?.jokers || 0) > 0 && (
+              <button
+                type="button"
+                className={useJoker ? 'btn btn-warning' : 'btn btn-ghost'}
+                onClick={() => setUseJoker((prev) => !prev)}
+                style={{ flex: 1, minWidth: 160, marginBottom: 0 }}
+              >
+                {useJoker ? '🃏 Joker AAN (+50% vangnet)' : `🃏 Joker (${team.jokers} over)`}
+              </button>
+            )}
+            {canUseFiftyFifty && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={activateFiftyFifty}
+                style={{ flex: 1, minWidth: 160, marginBottom: 0 }}
+              >
+                ✂️ 50/50 (2 foute weg)
+              </button>
+            )}
+          </div>
         )}
 
         {submittedAnswer ? (
@@ -620,17 +675,21 @@ export default function PlayerScreen({ go }) {
           </div>
         ) : (
           <div>
-            {(currentQuestion.options || []).map((opt, i) => (
-              <button
-                key={i}
-                type="button"
-                className={selectedOption === i ? 'btn btn-primary option' : 'btn btn-ghost option'}
-                disabled={submitting}
-                onClick={() => { setSelectedOption(i); submitAnswer(i); }}
-              >
-                <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
-              </button>
-            ))}
+            {(currentQuestion.options || []).map((opt, i) => {
+              const isRemoved = removedOptions.includes(i);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={selectedOption === i ? 'btn btn-primary option' : 'btn btn-ghost option'}
+                  disabled={submitting || isRemoved}
+                  style={isRemoved ? { opacity: 0.25, textDecoration: 'line-through', cursor: 'not-allowed' } : undefined}
+                  onClick={() => { setSelectedOption(i); submitAnswer(i); }}
+                >
+                  <strong>{String.fromCharCode(65 + i)}.</strong> {opt}
+                </button>
+              );
+            })}
           </div>
         )}
 
