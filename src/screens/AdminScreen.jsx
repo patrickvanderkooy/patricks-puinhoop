@@ -674,7 +674,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
 
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>📸 Foto (optioneel)</label>
-          <input type="file" accept="image/*" onChange={e => setImageFile(e.target.files?.[0] || null)} />
+          <input type="file" accept="image/*" onChange={e => { setImageFile(e.target.files?.[0] || null); setRemovedImageUrl(null); }} />
           {previewImg && (
             <div style={{ overflow: 'hidden', borderRadius: 10, marginTop: 10, height: 200 }}>
               <img
@@ -700,6 +700,16 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               Verwijder huidige foto
             </button>
           )}
+          {!imageUrl && removedImageUrl && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setImageUrl(removedImageUrl); setRemovedImageUrl(null); }}
+            >
+              ↩️ Herstel foto
+            </button>
+          )}
         </div>
 
         <div style={{ marginTop: 12 }}>
@@ -722,7 +732,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
 
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🎵 Audio (optioneel)</label>
-          <input type="file" accept="audio/*" onChange={e => setAudioFile(e.target.files?.[0] || null)} />
+          <input type="file" accept="audio/*" onChange={e => { setAudioFile(e.target.files?.[0] || null); setRemovedAudioUrl(null); }} />
           {previewAud && <audio controls src={previewAud} style={{ width: '100%', marginTop: 10 }} />}
           {audioUrl && (
             <button
@@ -732,6 +742,16 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               onClick={() => { setRemovedAudioUrl(audioUrl); setAudioUrl(''); setAudioFile(null); }}
             >
               Verwijder huidig geluid
+            </button>
+          )}
+          {!audioUrl && removedAudioUrl && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setAudioUrl(removedAudioUrl); setRemovedAudioUrl(null); }}
+            >
+              ↩️ Herstel geluid
             </button>
           )}
         </div>
@@ -785,7 +805,7 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
         <textarea value={explanation} onChange={e => setExplanation(e.target.value)} rows={3} placeholder="Waarom is dit het juiste antwoord?" />
         <div style={{ marginTop: 12 }}>
           <label style={{ fontSize: '0.85rem', color: '#94a3b8', display: 'block', marginBottom: 6 }}>🖼️ Foto na antwoord (optioneel)</label>
-          <input type="file" accept="image/*" onChange={e => setExplanationImageFile(e.target.files?.[0] || null)} />
+          <input type="file" accept="image/*" onChange={e => { setExplanationImageFile(e.target.files?.[0] || null); setRemovedExplanationImageUrl(null); }} />
           {previewExplanationImg && (
             <img src={previewExplanationImg} alt="uitleg preview" style={{ maxWidth: '100%', maxHeight: 200, borderRadius: 8, marginTop: 10 }} />
           )}
@@ -801,6 +821,16 @@ function EditQuestionScreen({ question, onDone, onCancel }) {
               }}
             >
               Verwijder huidige uitlegfoto
+            </button>
+          )}
+          {!explanationImageUrl && !explanationImageFile && removedExplanationImageUrl && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => { setExplanationImageUrl(removedExplanationImageUrl); setRemovedExplanationImageUrl(null); }}
+            >
+              ↩️ Herstel uitlegfoto
             </button>
           )}
         </div>
@@ -868,7 +898,7 @@ function HostChooseQuiz({ onBack }) {
     if (!confirm(`Weet je zeker dat je "${quiz.title}" wilt verwijderen?`)) return;
     const { error } = await supabase.from('quizzes').delete().eq('id', quiz.id);
     if (error) { alert('Fout bij verwijderen: ' + error.message); return; }
-    setQuizzes(quizzes.filter(q => q.id !== quiz.id));
+    setQuizzes(prev => prev.filter(q => q.id !== quiz.id));
   };
 
   const stopSession = async () => {
@@ -1005,16 +1035,29 @@ function HostGame({ sessionId, onFinish, onStop }) {
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timeExpired, setTimeExpired] = useState(false);
-  const [allDoneSoundPlayed, setAllDoneSoundPlayed] = useState(false);
-  const [perfectSoundPlayed, setPerfectSoundPlayed] = useState(false);
   const [explanationZoomed, setExplanationZoomed] = useState(false);
   const [allQuestions, setAllQuestions] = useState([]);
   const [dethronedTeam, setDethronedTeam] = useState(null);
+
   const previousLeaderRef = useRef(null);
   const reviewingIdsRef = useRef(new Set());
   const reviewQueueRef = useRef(Promise.resolve());
   const reviewedAwardRef = useRef(new Map());
   const advancingRef = useRef(false);
+  const allDoneSoundPlayedRef = useRef(false);
+  const perfectSoundPlayedRef = useRef(false);
+  const dethronedTimeoutRef = useRef(null);
+  const perfectTimeoutRef = useRef(null);
+  const reviewClearTimeoutsRef = useRef(new Set());
+
+  useEffect(() => {
+    return () => {
+      if (dethronedTimeoutRef.current) clearTimeout(dethronedTimeoutRef.current);
+      if (perfectTimeoutRef.current) clearTimeout(perfectTimeoutRef.current);
+      reviewClearTimeoutsRef.current.forEach(id => clearTimeout(id));
+      reviewClearTimeoutsRef.current.clear();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1065,8 +1108,12 @@ function HostGame({ sessionId, onFinish, onStop }) {
     setTimeLeft(question.time_limit_sec || 20);
     setTimerRunning(true);
     setTimeExpired(false);
-    setAllDoneSoundPlayed(false);
-    setPerfectSoundPlayed(false);
+    allDoneSoundPlayedRef.current = false;
+    perfectSoundPlayedRef.current = false;
+    if (perfectTimeoutRef.current) {
+      clearTimeout(perfectTimeoutRef.current);
+      perfectTimeoutRef.current = null;
+    }
     setAnswers([]);
     setExplanationZoomed(false);
     advancingRef.current = false;
@@ -1111,7 +1158,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
         const oldLeader = ts.find(t => t.id === previousLeaderRef.current);
         if (oldLeader) {
           setDethronedTeam(oldLeader.name);
-          setTimeout(() => setDethronedTeam(null), 5000);
+          if (dethronedTimeoutRef.current) clearTimeout(dethronedTimeoutRef.current);
+          dethronedTimeoutRef.current = setTimeout(() => setDethronedTeam(null), 5000);
         }
         previousLeaderRef.current = ts[0].id;
       }
@@ -1121,18 +1169,26 @@ function HostGame({ sessionId, onFinish, onStop }) {
 
       if (total > 0 && answered >= total) {
         setTimerRunning(false);
-        if (!allDoneSoundPlayed) { playAllDone(); setAllDoneSoundPlayed(true); }
-        if (!perfectSoundPlayed) {
+        if (!allDoneSoundPlayedRef.current) {
+          playAllDone();
+          allDoneSoundPlayedRef.current = true;
+        }
+        if (!perfectSoundPlayedRef.current) {
           const allCorrect = (ans || []).every(a => a.is_correct);
           if (allCorrect && (ans || []).length > 0) {
-            setTimeout(() => { playPerfect(); playApplause(); }, 400);
-            setPerfectSoundPlayed(true);
+            perfectSoundPlayedRef.current = true;
+            perfectTimeoutRef.current = setTimeout(() => {
+              if (!cancelled) {
+                playPerfect();
+                playApplause();
+              }
+            }, 400);
           }
         }
       }
     }, 1000);
     return () => { cancelled = true; clearInterval(interval); };
-  }, [sessionId, question?.id, allDoneSoundPlayed, perfectSoundPlayed]);
+  }, [sessionId, question?.id]);
 
   const reviewOpenAnswer = (ans, approve) => {
     if (!ans || !question) return;
@@ -1154,7 +1210,8 @@ function HostGame({ sessionId, onFinish, onStop }) {
       const responseMs = ans.response_ms || limitMs;
 
       const prevTracked = reviewedAwardRef.current.get(ans.id);
-      const prevAwardedPoints = prevTracked !== undefined ? prevTracked : (ans.points_earned || 0);
+      const prevAwardedPoints = prevTracked ? prevTracked.points : (ans.points_earned || 0);
+      const prevStreakBeforeReview = prevTracked ? prevTracked.streakBefore : (teamRow.streak || 0);
 
       let newPoints = 0;
       let speedPct = 0;
@@ -1168,7 +1225,7 @@ function HostGame({ sessionId, onFinish, onStop }) {
         const streakBonus = nextStreak > 0 && nextStreak % 3 === 0 ? Math.round(basePoints * 0.5) : 0;
         newPoints = Math.round(basePoints * (1 + speedPct / 100)) + streakBonus;
       } else {
-        nextStreak = 0;
+        nextStreak = prevTracked && ans.is_correct ? prevStreakBeforeReview : 0;
       }
 
       const deltaPoints = newPoints - prevAwardedPoints;
@@ -1191,15 +1248,20 @@ function HostGame({ sessionId, onFinish, onStop }) {
         if (error) { alert('Fout bij beoordelen: ' + error.message); return; }
 
         await supabase.from('teams').update({ score: nextScore, streak: nextStreak }).eq('id', teamRow.id);
-        reviewedAwardRef.current.set(ans.id, newPoints);
+        reviewedAwardRef.current.set(ans.id, {
+          points: newPoints,
+          streakBefore: approve ? (teamRow.streak || 0) : nextStreak,
+        });
 
         setAnswers(prev => prev.map(item => (item.id === ans.id ? { ...item, ...patch } : item)));
         setTeams(prev => prev.map(item => (item.id === teamRow.id ? { ...item, score: nextScore, streak: nextStreak } : item)));
       } finally {
-        setTimeout(() => {
+        const timeoutId = setTimeout(() => {
           reviewingIdsRef.current.delete(ans.id);
           reviewingIdsRef.current.delete(teamRow.id);
+          reviewClearTimeoutsRef.current.delete(timeoutId);
         }, 1500);
+        reviewClearTimeoutsRef.current.add(timeoutId);
       }
     });
   };
@@ -1208,8 +1270,6 @@ function HostGame({ sessionId, onFinish, onStop }) {
     if (advancingRef.current || !question) return;
     advancingRef.current = true;
     setTimerRunning(false);
-    setAllDoneSoundPlayed(false);
-    setPerfectSoundPlayed(false);
     setExplanationZoomed(false);
 
     try {
@@ -1708,14 +1768,20 @@ function Podium({ sessionId }) {
   const [revealIndex, setRevealIndex] = useState(-1);
   const [showWinner, setShowWinner] = useState(false);
   const startedSessionRef = useRef(null);
+  const applauseTimeoutRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const loadTeams = async () => {
       const { data } = await supabase.from('teams').select('*').eq('session_id', sessionId).order('score', { ascending: false });
       if (!cancelled) setTeams(data || []);
-    })();
-    return () => { cancelled = true; };
+    };
+    loadTeams();
+    const refresh = setTimeout(loadTeams, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(refresh);
+    };
   }, [sessionId]);
 
   useEffect(() => {
@@ -1731,10 +1797,13 @@ function Podium({ sessionId }) {
         clearInterval(interval);
         setShowWinner(true);
         playWin();
-        setTimeout(() => playApplause(), 500);
+        applauseTimeoutRef.current = setTimeout(() => playApplause(), 500);
       }
     }, 1200);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (applauseTimeoutRef.current) clearTimeout(applauseTimeoutRef.current);
+    };
   }, [teams, sessionId]);
 
   if (teams.length === 0) return <p>Geen teams...</p>;
@@ -1876,8 +1945,8 @@ function CreateQuizScreen({ onBack }) {
       qo = { question_text: qText.trim(), options: [], correct_index: 0, correct_value: num, tolerance_pct: tolerancePct, points, time_limit_sec: time, question_type: 'estimate' };
     }
 
-    setQuestions([
-      ...questions,
+    setQuestions(prev => [
+      ...prev,
       {
         id: createClientId(),
         ...qo,
